@@ -58,7 +58,7 @@ void main() {
     test('file names are safe on every system', () {
       expect(ShareBundle.fileNameFor('Blue Monk'), 'Blue Monk.metro');
       expect(ShareBundle.fileNameFor('AC/DC: Live?'), 'ACDC Live.metro');
-      expect(ShareBundle.fileNameFor('  '), 'Metronome.metro');
+      expect(ShareBundle.fileNameFor('  '), 'ProBeatz.metro');
       expect(ShareBundle.fileNameFor('a\\b*c"d<e>f|g'), 'abcdefg.metro');
     });
 
@@ -71,7 +71,7 @@ void main() {
         bytesOf({'format': shareFormat, 'songs': []}),
       ]) {
         expect(() => ShareBundle.parse(bad), throwsA(isA<ShareFormatException>().having(
-            (e) => e.message, 'message', contains("doesn't look like a Metronome file"))));
+            (e) => e.message, 'message', contains("doesn't look like a ProBeatz file"))));
       }
     });
 

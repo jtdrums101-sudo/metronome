@@ -1,4 +1,6 @@
-# Metronome
+# ProBeatz
+
+A metronome and click-track app.
 
 Flutter UI (Android + Windows) on a shared C++ audio core.
 
@@ -41,6 +43,10 @@ Working and tested:
   (`file_picker`); the whole file is held in memory, so very large WAVs are flagged.
   MP3 is not offered: the usual encoder (LAME) is LGPL and needs a licensing decision.
 
+- Name and icon: the app is called ProBeatz. The icon is drawn by `tools/make_icon.py` into
+  `app/assets/icon/`; `cd app && dart run flutter_launcher_icons` writes the Android and
+  Windows icons from it. Still to settle before a Play Store release: the Android application
+  id (`com.example.metronome_app`), which cannot change once uploaded.
 - Look: the Runika logo red (#991505) on maroon-black. Three strengths of the red
   (fills / thin shapes / small text), contrast rules enforced in
   `app/test/theme_test.dart` (`app/lib/theme/app_theme.dart`).

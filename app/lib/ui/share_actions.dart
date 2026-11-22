@@ -49,7 +49,7 @@ class ShareActions {
     }
     final d = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    return _send(context, b, 'Metronome ${d.year}-${two(d.month)}-${two(d.day)}', 'Share everything');
+    return _send(context, b, 'ProBeatz ${d.year}-${two(d.month)}-${two(d.day)}', 'Share everything');
   }
 
   Future<void> importFile(BuildContext context) async {

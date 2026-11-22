@@ -25,7 +25,7 @@ class PlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val text = intent?.getStringExtra(EXTRA_TEXT) ?: "Metronome is running"
+        val text = intent?.getStringExtra(EXTRA_TEXT) ?: "ProBeatz is running"
         createChannel()
         val notification = buildNotification(text)
         if (Build.VERSION.SDK_INT >= 29) {
@@ -41,8 +41,8 @@ class PlaybackService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = NotificationChannel(CHANNEL_ID, "Metronome playback", NotificationManager.IMPORTANCE_LOW)
-        channel.description = "Shown while the metronome is playing"
+        val channel = NotificationChannel(CHANNEL_ID, "ProBeatz playback", NotificationManager.IMPORTANCE_LOW)
+        channel.description = "Shown while ProBeatz is playing"
         channel.setShowBadge(false)
         manager.createNotificationChannel(channel)
     }
@@ -61,7 +61,7 @@ class PlaybackService : Service() {
             )
         }
         return builder
-            .setContentTitle("Metronome")
+            .setContentTitle("ProBeatz")
             .setContentText(text)
             .setSmallIcon(applicationInfo.icon)
             .setOngoing(true)

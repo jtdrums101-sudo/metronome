@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "metronome_app" "\0"
+            VALUE "CompanyName", "ProBeatz" "\0"
+            VALUE "FileDescription", "ProBeatz" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "metronome_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "metronome_app.exe" "\0"
-            VALUE "ProductName", "metronome_app" "\0"
+            VALUE "InternalName", "ProBeatz" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 ProBeatz. All rights reserved." "\0"
+            VALUE "OriginalFilename", "ProBeatz.exe" "\0"
+            VALUE "ProductName", "ProBeatz" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
