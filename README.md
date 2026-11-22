@@ -45,7 +45,9 @@ Working and tested:
   (fills / thin shapes / small text), contrast rules enforced in
   `app/test/theme_test.dart` (`app/lib/theme/app_theme.dart`).
 - Layouts follow the window width (`app/lib/ui/breakpoints.dart`):
-  * under 700 px, phone: tempo dial, four setting tiles that open sheets, Start inline;
+  * under 700 px, phone: big tempo number on top (tap to type), beat dots, a rotary knob with
+    Start/Stop in its middle (it turns like a real knob: only movement counts, grabbing it
+    anywhere changes nothing, three full turns from 20 to 300 BPM), four setting tiles;
     song sections as simple rows that open a sheet of large controls; Sounds as plain
     rows that open a sheet; bottom navigation bar;
   * 700-900 px: single centred column, section settings open inline;

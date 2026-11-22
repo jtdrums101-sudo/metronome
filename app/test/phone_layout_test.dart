@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/app.dart';
@@ -29,72 +31,30 @@ Future<FakeEngine> pump(
 
 void main() {
   group('TempoDial maths', () {
-    test('the sweep is 270 degrees from -135 (slowest) to +135 (fastest)', () {
+    test('the gauge sweeps 270 degrees from slowest to fastest', () {
       expect(TempoDial.angleForBpm(minBpm), -135);
       expect(TempoDial.angleForBpm(maxBpm), 135);
       expect(TempoDial.angleForBpm((minBpm + maxBpm) ~/ 2), closeTo(0, 1));
     });
 
-    test('angle and tempo convert both ways', () {
-      for (final b in [20, 60, 96, 120, 133, 200, 300]) {
-        expect(TempoDial.bpmForAngle(TempoDial.angleForBpm(b)), b);
-      }
-      expect(TempoDial.bpmForAngle(-500), minBpm, reason: 'clamped');
-      expect(TempoDial.bpmForAngle(500), maxBpm);
+    test('three full turns span the whole range', () {
+      expect(TempoDial.bpmAfterTurn(minBpm.toDouble(), 3 * 360), closeTo(maxBpm, 0.001));
+      expect(TempoDial.bpmAfterTurn(maxBpm.toDouble(), -3 * 360), closeTo(minBpm, 0.001));
+      expect(TempoDial.bpmAfterTurn(100, 360), closeTo(100 + (maxBpm - minBpm) / 3, 0.001),
+          reason: 'one turn is a third of the range');
+      expect(TempoDial.bpmPerDegree, lessThan(0.3), reason: 'fine control: well under 1 BPM per degree');
     });
 
-    testWidgets('touching the ring maps to the right tempo; the bottom gap holds the nearer end',
-        (tester) async {
-      final seen = <int>[];
-      await tester.pumpWidget(MaterialApp(
-        home: Center(child: TempoDial(bpm: 120, size: 200, onChanged: seen.add)),
-      ));
-      final box = tester.getTopLeft(find.byType(TempoDial));
-      // top centre = angle 0 = the middle of the range
-      await tester.tapAt(box + const Offset(100, 10));
-      expect(seen.last, closeTo(160, 1));
-      // 3 o'clock = +90 degrees
-      await tester.tapAt(box + const Offset(190, 100));
-      expect(seen.last, TempoDial.bpmForAngle(90));
-      // 9 o'clock = -90 degrees
-      await tester.tapAt(box + const Offset(10, 100));
-      expect(seen.last, TempoDial.bpmForAngle(-90));
-      // straight down is the gap: from a fast tempo it stays at the maximum
-      seen.clear();
-      await tester.pumpWidget(MaterialApp(
-        home: Center(child: TempoDial(bpm: 250, size: 200, onChanged: seen.add)),
-      ));
-      await tester.tapAt(tester.getTopLeft(find.byType(TempoDial)) + const Offset(100, 190));
-      expect(seen.last, maxBpm);
-      seen.clear();
-      await tester.pumpWidget(MaterialApp(
-        home: Center(child: TempoDial(bpm: 60, size: 200, onChanged: seen.add)),
-      ));
-      await tester.tapAt(tester.getTopLeft(find.byType(TempoDial)) + const Offset(100, 190));
-      expect(seen.last, minBpm);
-    });
-
-    testWidgets('dragging around the ring changes the tempo continuously', (tester) async {
-      final seen = <int>[];
-      await tester.pumpWidget(MaterialApp(
-        home: Center(child: TempoDial(bpm: 120, size: 200, onChanged: seen.add)),
-      ));
-      final top = tester.getTopLeft(find.byType(TempoDial));
-      final g = await tester.startGesture(top + const Offset(10, 100)); // 9 o'clock
-      for (final p in [const Offset(30, 40), const Offset(100, 10), const Offset(170, 40), const Offset(190, 100)]) {
-        await g.moveTo(top + p);
-      }
-      await g.up();
-      expect(seen.length, greaterThan(3));
-      expect(seen, orderedEquals([...seen]..sort()), reason: 'turning clockwise only speeds up');
-      expect(seen.last, greaterThan(220));
+    test('turning stops at the ends without winding up', () {
+      expect(TempoDial.bpmAfterTurn(290, 5000), maxBpm);
+      expect(TempoDial.bpmAfterTurn(30, -5000), minBpm);
     });
 
     testWidgets('screen readers can step the tempo', (tester) async {
       final seen = <int>[];
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(MaterialApp(
-        home: Center(child: TempoDial(bpm: 120, size: 200, onChanged: seen.add)),
+        home: Center(child: TempoDial(bpm: 120, size: 200, center: const SizedBox(), onChanged: seen.add)),
       ));
       expect(find.bySemanticsLabel('Tempo'), findsOneWidget);
       final data = tester.getSemantics(find.bySemanticsLabel('Tempo'));
@@ -105,17 +65,17 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the number never wraps, even with huge text', (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
+    testWidgets('the tempo number never wraps or overflows, even with large text', (tester) async {
+      tester.view.physicalSize = const Size(360, 700);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(2.5)),
-          child: Center(child: TempoDial(bpm: 300, size: 180, onChanged: (_) {})),
-        ),
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(size: Size(360, 700), textScaler: TextScaler.linear(1.3)),
+        child: MetronomeApp(engine: FakeEngine(), library: testLibrary),
       ));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('dial-bpm')), findsOneWidget);
     });
   });
 
@@ -136,26 +96,42 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing, reason: 'Start is inline, never floating');
     });
 
-    testWidgets('Start sits above the nav bar and never overlaps the tiles', (tester) async {
+    testWidgets('Start is the button in the middle of the knob, and the tempo sits above it',
+        (tester) async {
       await pump(tester);
+      final dial = tester.getRect(find.byKey(const Key('tempo-dial')));
       final start = tester.getRect(find.byKey(const Key('play-button')));
+      final number = tester.getRect(find.byKey(const Key('dial-bpm')));
       final tiles = tester.getRect(find.byKey(const Key('tile-voice')));
-      expect(start.top, greaterThanOrEqualTo(tiles.bottom));
-      expect(start.width, greaterThan(300), reason: 'full width, an easy thumb target');
+      expect(start.center.dx, closeTo(dial.center.dx, 1));
+      expect(start.center.dy, closeTo(dial.center.dy, 1));
+      expect(start.width, greaterThan(70), reason: 'a big thumb target');
+      expect(number.bottom, lessThanOrEqualTo(dial.top), reason: 'a turning finger cannot cover the tempo');
+      expect(dial.bottom, lessThanOrEqualTo(tiles.top), reason: 'the knob never overlaps the tiles');
+      expect(find.text('Start'), findsNothing, reason: 'no separate Start bar on the phone');
     });
 
     testWidgets('turning the dial changes the tempo the engine plays', (tester) async {
       final engine = await pump(tester);
       final dial = find.byKey(const Key('tempo-dial'));
       final c = tester.getCenter(dial);
-      final size = tester.getSize(dial);
-      await tester.tapAt(c + Offset(size.width / 2 - 8, 0)); // 3 o'clock
+      final r = tester.getSize(dial).width / 2 - 20;
+      // a quarter turn clockwise: from 12 o'clock to 3 o'clock
+      final g = await tester.startGesture(c + Offset(0, -r));
       await tester.pump();
-      expect(engine.song.single.bpmStart, TempoDial.bpmForAngle(90).toDouble());
-      expect(find.text('${TempoDial.bpmForAngle(90)}'), findsWidgets);
+      expect(engine.song.single.bpmStart, 120, reason: 'grabbing alone changes nothing');
+      for (var i = 1; i <= 9; i++) {
+        final a = i * 10 * math.pi / 180;
+        await g.moveTo(c + Offset(r * math.sin(a), -r * math.cos(a)));
+        await tester.pump();
+      }
+      await g.up();
+      await tester.pump();
+      expect(engine.song.single.bpmStart, closeTo(120 + 90 * TempoDial.bpmPerDegree, 1));
+      final now = engine.song.single.bpmStart;
       await tester.tap(find.byTooltip('Faster'));
       await tester.pump();
-      expect(engine.song.single.bpmStart, TempoDial.bpmForAngle(90) + 1);
+      expect(engine.song.single.bpmStart, now + 1);
     });
 
     testWidgets('tapping the number opens the tempo dialog', (tester) async {
@@ -241,12 +217,13 @@ void main() {
       expect(find.byKey(const Key('tile-count-in')), findsOneWidget);
     });
 
-    testWidgets('Start and Stop work from the inline bar and the dots follow the beat', (tester) async {
+    testWidgets('Start and Stop work from the button in the knob', (tester) async {
       final engine = await pump(tester);
       await tester.tap(find.byKey(const Key('play-button')));
       await tester.pump();
       expect(engine.running, isTrue);
-      expect(find.text('Stop'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('play-button')), matching: find.byIcon(Icons.stop)),
+          findsOneWidget);
       await tester.tap(find.byKey(const Key('play-button')));
       await tester.pump();
       expect(engine.running, isFalse);

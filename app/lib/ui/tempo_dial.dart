@@ -7,13 +7,15 @@ import 'package:flutter/services.dart';
 import '../state/metronome_controller.dart' show minBpm, maxBpm;
 import '../theme/app_theme.dart';
 
-/// A rotary tempo control: drag around the ring (or tap it) to set the BPM.
-/// The dial sweeps 270 degrees, with the gap at the bottom.
-class TempoDial extends StatelessWidget {
+/// A rotary tempo control that behaves like a real knob: turn it clockwise to speed up,
+/// anticlockwise to slow down. It only reacts to movement, so grabbing it anywhere
+/// changes nothing until you turn. The full range takes [turnsEndToEnd] turns.
+class TempoDial extends StatefulWidget {
   const TempoDial({
     super.key,
     required this.bpm,
     required this.onChanged,
+    required this.center,
     this.onCenterTap,
     this.size = 240,
   });
@@ -21,45 +23,72 @@ class TempoDial extends StatelessWidget {
   final int bpm;
   final ValueChanged<int> onChanged;
 
-  /// Tapping the number in the middle (e.g. to type a tempo).
+  /// What sits in the middle of the knob (for example the Start button). It is only
+  /// drawn: a tap on it calls [onCenterTap], and it never turns the knob.
+  final Widget center;
+
+  /// A tap on the middle of the knob.
   final VoidCallback? onCenterTap;
   final double size;
 
+  /// Full turns of the knob from the slowest to the fastest tempo.
+  static const turnsEndToEnd = 3.0;
+
+  /// Tempo change per degree of turning (about 0.26 BPM).
+  static const bpmPerDegree = (maxBpm - minBpm) / (turnsEndToEnd * 360);
+
+  /// The gauge arc inside the knob sweeps this far (gap at the bottom).
   static const sweepDegrees = 270.0;
 
-  /// Angle in degrees measured clockwise from 12 o'clock: -135 (min) .. +135 (max).
-  static double angleForBpm(int bpm) =>
+  /// Gauge position in degrees from 12 o'clock: -135 (slowest) .. +135 (fastest).
+  static double angleForBpm(num bpm) =>
       -sweepDegrees / 2 + (bpm - minBpm) / (maxBpm - minBpm) * sweepDegrees;
 
-  static int bpmForAngle(double degrees) {
-    final a = degrees.clamp(-sweepDegrees / 2, sweepDegrees / 2);
-    return (minBpm + (a + sweepDegrees / 2) / sweepDegrees * (maxBpm - minBpm)).round();
-  }
+  /// The tempo after turning the knob by [degrees] (clockwise positive) from
+  /// [startBpm]. Stops at the ends: turning on past them does not wind anything up.
+  static double bpmAfterTurn(double startBpm, double degrees) =>
+      (startBpm + degrees * bpmPerDegree).clamp(minBpm.toDouble(), maxBpm.toDouble());
 
-  /// Turns a touch position into a tempo. In the gap at the bottom the dial holds
-  /// the nearer end, so dragging across it never jumps from fastest to slowest.
-  int bpmAt(Offset local) {
-    final c = Offset(size / 2, size / 2);
-    final d = local - c;
-    if (d.distance < 1) return bpm;
-    final deg = math.atan2(d.dx, -d.dy) * 180 / math.pi; // 0 = up, clockwise positive
-    if (deg.abs() > sweepDegrees / 2) {
-      return bpm >= (minBpm + maxBpm) / 2 ? maxBpm : minBpm;
-    }
-    return bpmForAngle(deg);
-  }
+  @override
+  State<TempoDial> createState() => _TempoDialState();
+}
+
+class _TempoDialState extends State<TempoDial> {
+  /// Exact tempo while turning, so slow turns still add up between whole BPMs.
+  double? _drag;
+  int _lastSent = 0;
+
+  double get _shown => _drag ?? widget.bpm.toDouble();
 
   void _set(int v) {
     final n = v.clamp(minBpm, maxBpm);
-    if (n != bpm) onChanged(n);
+    if (n != widget.bpm) widget.onChanged(n);
   }
+
+  void _grab() {
+    _drag = widget.bpm.toDouble();
+    _lastSent = widget.bpm;
+  }
+
+  void _turn(double degrees) {
+    final v = TempoDial.bpmAfterTurn(_drag ?? widget.bpm.toDouble(), degrees);
+    setState(() => _drag = v);
+    final n = v.round();
+    if (n != _lastSent) {
+      _lastSent = n;
+      widget.onChanged(n);
+    }
+  }
+
+  void _release() => setState(() => _drag = null);
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final bpm = widget.bpm;
+    final size = widget.size;
     return Semantics(
       slider: true,
-      excludeSemantics: true, // announce as one slider, not as loose number text
       label: 'Tempo',
       value: '$bpm BPM',
       increasedValue: '${(bpm + 1).clamp(minBpm, maxBpm)} BPM',
@@ -95,33 +124,13 @@ class TempoDial extends StatelessWidget {
             },
             child: _DialTouch(
               size: size,
-              onPoint: (p) => _set(bpmAt(p)),
-              onCenterTap: onCenterTap,
+              onGrab: _grab,
+              onTurn: _turn,
+              onRelease: _release,
+              onCenterTap: widget.onCenterTap,
               child: CustomPaint(
-                painter: _DialPainter(bpm: bpm, scheme: t.colorScheme),
-                child: Center(
-                  child: SizedBox(
-                    width: size * 0.5,
-                    height: size * 0.4,
-                    // Scales down rather than wrapping, whatever the font or text size.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('$bpm',
-                              key: const Key('dial-bpm'),
-                              softWrap: false,
-                              style: t.textTheme.displayMedium?.copyWith(
-                                  fontSize: size * 0.22, fontWeight: FontWeight.w400, height: 1.05)),
-                          Text('BPM',
-                              style: t.textTheme.labelMedium?.copyWith(
-                                  color: t.colorScheme.onSurfaceVariant, letterSpacing: 1)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                painter: _DialPainter(value: _shown, scheme: t.colorScheme),
+                child: Center(child: widget.center),
               ),
             ),
           ),
@@ -131,17 +140,22 @@ class TempoDial extends StatelessWidget {
   }
 }
 
-/// Reads raw touches: on the ring a touch sets the tempo straight away and follows the
-/// finger; a quick tap on the number in the middle calls [onCenterTap] instead.
+/// Reads raw touches and turns finger movement around the centre into rotation. Where
+/// you grab the knob does not matter; a quick tap on the number in the middle calls
+/// [onCenterTap].
 class _DialTouch extends StatefulWidget {
   const _DialTouch({
     required this.size,
-    required this.onPoint,
+    required this.onGrab,
+    required this.onTurn,
+    required this.onRelease,
     required this.onCenterTap,
     required this.child,
   });
   final double size;
-  final ValueChanged<Offset> onPoint;
+  final VoidCallback onGrab;
+  final ValueChanged<double> onTurn;
+  final VoidCallback onRelease;
   final VoidCallback? onCenterTap;
   final Widget child;
 
@@ -154,9 +168,17 @@ class _DialTouchState extends State<_DialTouch> {
   bool _fromCenter = false;
   Offset _down = Offset.zero;
   bool _moved = false;
+  double? _lastAngle; // radians, clockwise from 12 o'clock
 
-  bool _inCenter(Offset p) =>
-      (p - Offset(widget.size / 2, widget.size / 2)).distance < widget.size * 0.26;
+  Offset get _centre => Offset(widget.size / 2, widget.size / 2);
+
+  bool _inCenter(Offset p) => (p - _centre).distance < widget.size * 0.26;
+
+  double? _angle(Offset p) {
+    final d = p - _centre;
+    if (d.distance < widget.size * 0.08) return null; // too close to the axis to tell
+    return math.atan2(d.dx, -d.dy);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -168,20 +190,36 @@ class _DialTouchState extends State<_DialTouch> {
         _down = e.localPosition;
         _moved = false;
         _fromCenter = _inCenter(e.localPosition);
-        if (!_fromCenter) widget.onPoint(e.localPosition);
+        _lastAngle = _fromCenter ? null : _angle(e.localPosition);
+        if (!_fromCenter) widget.onGrab(); // grabbing changes nothing by itself
       },
       onPointerMove: (e) {
         if (e.pointer != _pointer) return;
         if ((e.localPosition - _down).distance > 12) _moved = true;
-        if (!_fromCenter) widget.onPoint(e.localPosition);
+        if (_fromCenter) return;
+        final a = _angle(e.localPosition);
+        if (a == null) return;
+        final last = _lastAngle;
+        _lastAngle = a;
+        if (last == null) return;
+        var delta = a - last;
+        if (delta > math.pi) delta -= 2 * math.pi; // crossed 12 o'clock
+        if (delta < -math.pi) delta += 2 * math.pi;
+        widget.onTurn(delta * 180 / math.pi);
       },
       onPointerUp: (e) {
         if (e.pointer != _pointer) return;
         _pointer = null;
-        if (_fromCenter && !_moved) widget.onCenterTap?.call();
+        if (_fromCenter) {
+          if (!_moved) widget.onCenterTap?.call();
+        } else {
+          widget.onRelease();
+        }
       },
       onPointerCancel: (e) {
-        if (e.pointer == _pointer) _pointer = null;
+        if (e.pointer != _pointer) return;
+        _pointer = null;
+        if (!_fromCenter) widget.onRelease();
       },
       child: widget.child,
     );
@@ -189,8 +227,10 @@ class _DialTouchState extends State<_DialTouch> {
 }
 
 class _DialPainter extends CustomPainter {
-  _DialPainter({required this.bpm, required this.scheme});
-  final int bpm;
+  _DialPainter({required this.value, required this.scheme});
+
+  /// Tempo, fractional while turning so the ticks move smoothly.
+  final double value;
   final ColorScheme scheme;
 
   // viewBox of 160 units, so every proportion matches the mockups.
@@ -203,18 +243,35 @@ class _DialPainter extends CustomPainter {
       return c + Offset(r * math.sin(a) * s, -r * math.cos(a) * s);
     }
 
-    final tick = Paint()..color = scheme.outlineVariant..strokeCap = StrokeCap.round;
-    for (var b = minBpm; b <= maxBpm; b += 10) {
-      final a = TempoDial.angleForBpm(b);
+    // The scale turns with the knob (1:1 with the finger). Marks for higher tempos sit
+    // anticlockwise of the pointer, so turning clockwise brings them round.
+    final tick = Paint()..strokeCap = StrokeCap.round;
+    for (var b = minBpm; b <= maxBpm; b += 5) {
+      final a = -(b - value) / TempoDial.bpmPerDegree;
+      if (a.abs() > 180) continue; // each mark once: the scale simply ends at the limits
       final major = b % 50 == 0;
-      tick.strokeWidth = (major ? 1.8 : 1.2) * s;
-      canvas.drawLine(pt(68, a), pt(major ? 76 : 72, a), tick);
+      final mid = b % 10 == 0;
+      tick
+        ..color = major
+            ? scheme.outline
+            : Color.lerp(scheme.outlineVariant, scheme.outline, 0.45)!
+        ..strokeWidth = (major ? 2.2 : (mid ? 1.5 : 1.0)) * s;
+      canvas.drawLine(pt(66, a), pt(major ? 77 : (mid ? 73 : 70), a), tick);
     }
+    // the fixed pointer
+    canvas.drawLine(
+        pt(62, 0),
+        pt(79, 0),
+        Paint()
+          ..color = Palette.redTint
+          ..strokeWidth = 3 * s
+          ..strokeCap = StrokeCap.round);
 
     canvas.drawCircle(c, 58 * s, Paint()..color = scheme.surfaceContainer);
     canvas.drawCircle(
         c, 58 * s, Paint()..color = scheme.outlineVariant..style = PaintingStyle.stroke..strokeWidth = s);
 
+    // gauge: where the tempo lies between the slowest and the fastest
     final rect = Rect.fromCircle(center: c, radius: 50 * s);
     const start = (-TempoDial.sweepDegrees / 2 - 90) * math.pi / 180;
     final track = Paint()
@@ -223,15 +280,10 @@ class _DialPainter extends CustomPainter {
       ..strokeWidth = 5 * s;
     canvas.drawArc(rect, start, TempoDial.sweepDegrees * math.pi / 180, false,
         track..color = scheme.outlineVariant);
-    final current = TempoDial.angleForBpm(bpm);
-    final sweep = (current + TempoDial.sweepDegrees / 2) * math.pi / 180;
+    final sweep = (TempoDial.angleForBpm(value) + TempoDial.sweepDegrees / 2) * math.pi / 180;
     if (sweep > 0) canvas.drawArc(rect, start, sweep, false, track..color = Palette.redBright);
-
-    final h = pt(50, current);
-    canvas.drawCircle(h, 8 * s, Paint()..color = Palette.redTint);
-    canvas.drawCircle(h, 3 * s, Paint()..color = scheme.surface);
   }
 
   @override
-  bool shouldRepaint(_DialPainter old) => old.bpm != bpm || old.scheme != scheme;
+  bool shouldRepaint(_DialPainter old) => old.value != value || old.scheme != scheme;
 }

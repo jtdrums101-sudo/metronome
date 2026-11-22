@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../state/meter.dart';
 import '../state/metronome_controller.dart';
+import '../theme/app_theme.dart';
 import 'breakpoints.dart';
 import 'hold_repeat_button.dart';
 import 'meter_picker.dart';
@@ -52,7 +53,8 @@ class MetronomePage extends StatelessWidget {
             body: phone
                 ? _PhoneBody(controller: c, height: box.maxHeight)
                 : _WideBody(controller: c, twoColumns: box.maxWidth >= twoColumnBreakpoint),
-            bottomNavigationBar: _StartBar(controller: c, wide: !phone),
+            // on a phone, Start / Stop is the button in the middle of the knob
+            bottomNavigationBar: phone ? null : _StartBar(controller: c, wide: true),
           );
         });
       },
@@ -107,24 +109,59 @@ class _PhoneBody extends StatelessWidget {
     final t = Theme.of(context);
     final width = MediaQuery.sizeOf(context).width;
     // Big on a tall phone, smaller (and the page scrolls) on a short one.
-    final dial = (height - 330).clamp(170.0, 280.0).clamp(0.0, width - 56);
+    final dial = (height - 400).clamp(170.0, 280.0).clamp(0.0, width - 56);
     final showVoice = c.voiceAvailable || c.cuesAvailable;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       children: [
+        // The tempo sits above the knob, where a turning finger cannot cover it.
         Center(
-          child: Text(tempoName(c.bpm),
-              key: const Key('tempo-name'),
-              style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          child: InkWell(
+            key: const Key('dial-bpm'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => editTempo(context, c),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              child: Semantics(
+                label: 'Tempo ${c.bpm} BPM. Tap to type a tempo',
+                excludeSemantics: true,
+                child: Text('${c.bpm}',
+                    softWrap: false,
+                    style: t.textTheme.displayLarge
+                        ?.copyWith(fontSize: 72, fontWeight: FontWeight.w500, height: 1.05)),
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
+        Center(
+          child: Text('${tempoName(c.bpm)} · BPM',
+              key: const Key('tempo-name'),
+              style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ),
+        const SizedBox(height: 12),
+        _BeatIndicator(controller: c),
+        const SizedBox(height: 14),
         Center(
           child: TempoDial(
             key: const Key('tempo-dial'),
             bpm: c.bpm,
             size: dial,
             onChanged: c.setBpm,
-            onCenterTap: () => editTempo(context, c),
+            onCenterTap: c.togglePlay,
+            center: Semantics(
+              button: true,
+              label: c.playing ? 'Stop' : 'Start',
+              excludeSemantics: true,
+              onTap: c.togglePlay,
+              child: Container(
+                key: const Key('play-button'),
+                width: dial * 0.44,
+                height: dial * 0.44,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: Palette.red),
+                child: Icon(c.playing ? Icons.stop : Icons.play_arrow,
+                    size: dial * 0.22, color: Palette.onRed),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -145,15 +182,16 @@ class _PhoneBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        _BeatIndicator(controller: c),
-        const SizedBox(height: 18),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 2.6,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            // grows with the system text size, so large fonts are never cut off
+            mainAxisExtent: 62 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+          ),
           children: [
             _SettingTile(
               key: const Key('tile-meter'),
