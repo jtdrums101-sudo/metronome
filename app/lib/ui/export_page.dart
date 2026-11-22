@@ -180,9 +180,12 @@ class _ExportPageState extends State<ExportPage> {
               ] else ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Click notes are on MIDI channel 10 (General MIDI percussion). '
-                  'Each section becomes a marker, and gradual tempo changes are '
-                  'written into the tempo map.',
+                  'A MIDI file holds notes, not sound: your DAW needs an instrument on the '
+                  'track to play them (a drum sampler, or a General MIDI synth). The click '
+                  'notes are on MIDI channel 10: 76 accent, 77 beat, 75 subdivision, 56 count-in. '
+                  'Each section becomes a marker, and gradual tempo changes are written into '
+                  'the tempo map. For a ready-made sound, export WAV or FLAC instead.',
+                  key: const Key('midi-note'),
                   style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ],

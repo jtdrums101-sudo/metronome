@@ -123,6 +123,8 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('rate')), findsNothing);
     expect(find.byKey(const Key('inc-click')), findsNothing);
+    expect(find.byKey(const Key('midi-note')), findsOneWidget);
+    expect(find.textContaining('needs an instrument'), findsOneWidget);
     expect(find.textContaining('MIDI channel 10'), findsOneWidget);
     await runExport(tester);
     expect(r.engine.lastExport, isNull, reason: 'no audio render for MIDI');
