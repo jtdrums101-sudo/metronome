@@ -6,6 +6,7 @@ import '../export/song_exporter.dart';
 import '../songs/song.dart';
 import '../state/metronome_controller.dart';
 import '../theme/app_theme.dart';
+import 'breakpoints.dart';
 
 /// Export a song as an audio file (WAV / FLAC) or a MIDI click track.
 class ExportPage extends StatefulWidget {
@@ -159,11 +160,11 @@ class _ExportPageState extends State<ExportPage> {
           ),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      body: centeredColumn(
+        640,
+        const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        (padding) => ListView(
+            padding: padding,
             children: [
               Text(song.name.isEmpty ? 'Untitled' : song.name, style: t.textTheme.headlineSmall),
               const SizedBox(height: 2),
@@ -350,9 +351,7 @@ class _ExportPageState extends State<ExportPage> {
                 ),
               ],
             ],
-          ),
-        ),
-      ),
+          )),
     );
   }
 }

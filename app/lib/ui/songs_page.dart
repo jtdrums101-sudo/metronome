@@ -179,15 +179,20 @@ class _SongsPageState extends State<SongsPage> {
             icon: const Icon(Icons.add),
             label: const Text('New song'),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: songs.songs.isEmpty
-                  ? _Empty(
-                      onCreate: () => _create(context, wide: false),
-                      onImport: () => widget.share.importFile(context))
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          body: songs.songs.isEmpty
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: _Empty(
+                        onCreate: () => _create(context, wide: false),
+                        onImport: () => widget.share.importFile(context)),
+                  ),
+                )
+              : centeredColumn(
+                  560,
+                  const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  (padding) => ListView(
+                      padding: padding,
                       children: [
                         Row(children: [
                           Expanded(child: Text('Songs', style: t.textTheme.headlineMedium)),
@@ -200,9 +205,7 @@ class _SongsPageState extends State<SongsPage> {
                         const SizedBox(height: 16),
                         ..._tiles(context, wide: false),
                       ],
-                    ),
-            ),
-          ),
+                    )),
         );
       }),
     );

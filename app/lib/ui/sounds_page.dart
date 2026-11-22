@@ -4,6 +4,7 @@ import '../engine/models.dart';
 import '../state/decay_scale.dart';
 import '../state/metronome_controller.dart';
 import '../theme/app_theme.dart';
+import 'breakpoints.dart';
 import 'settings_sheet.dart';
 import 'voice_settings.dart';
 
@@ -28,11 +29,11 @@ class SoundsPage extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final c = controller;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+        return centeredColumn(
+          560,
+          const EdgeInsets.all(16),
+          (padding) => ListView(
+              padding: padding,
               children: [
                 Text('Sounds', style: t.textTheme.headlineMedium),
                 const SizedBox(height: 16),
@@ -73,9 +74,7 @@ class SoundsPage extends StatelessWidget {
                   const SizedBox(height: 10),
                 ],
               ],
-            ),
-          ),
-        );
+            ));
       },
     );
   }

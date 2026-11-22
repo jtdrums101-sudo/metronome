@@ -325,13 +325,12 @@ class _WideBody extends StatelessWidget {
         ),
       );
     }
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          children: [...tempo, const SizedBox(height: 16), ...cards],
-        ),
+    return centeredColumn(
+      560,
+      const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      (padding) => ListView(
+        padding: padding,
+        children: [...tempo, const SizedBox(height: 16), ...cards],
       ),
     );
   }

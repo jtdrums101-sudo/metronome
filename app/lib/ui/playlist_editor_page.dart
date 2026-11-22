@@ -7,6 +7,7 @@ import '../state/playlist_runner.dart';
 import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
 import '../theme/app_theme.dart';
+import 'breakpoints.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
 
@@ -325,11 +326,11 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
         }
         final total = p.totalDuration(widget.songs.byId);
         final n = p.resolve(widget.songs.byId).length;
-        final body = Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        final body = centeredColumn(
+          560,
+          const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          (padding) => ListView(
+              padding: padding,
               children: [
                 Row(
                   children: [
@@ -381,9 +382,7 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
                 const SizedBox(height: 16),
                 _settings(context, p),
               ],
-            ),
-          ),
-        );
+            ));
         if (widget.embedded) return body;
         return Scaffold(
           appBar: AppBar(

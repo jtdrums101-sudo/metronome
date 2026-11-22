@@ -211,11 +211,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
             icon: const Icon(Icons.add),
             label: const Text('New playlist'),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: tiles.isEmpty
-                  ? Padding(
+          body: tiles.isEmpty
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -243,9 +243,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                           ),
                         ],
                       ),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    ),
+                  ),
+                )
+              : centeredColumn(
+                  560,
+                  const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  (padding) => ListView(
+                      padding: padding,
                       children: [
                         Row(children: [
                           Expanded(child: Text('Playlists', style: t.textTheme.headlineMedium)),
@@ -258,9 +263,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                         const SizedBox(height: 16),
                         ...tiles,
                       ],
-                    ),
-            ),
-          ),
+                    )),
         );
       },
     );

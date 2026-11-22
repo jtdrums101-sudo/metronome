@@ -297,12 +297,12 @@ class _SongEditorPageState extends State<SongEditorPage> {
               ),
             ),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: ReorderableListView.builder(
+          body: centeredColumn(
+            640,
+            const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            (padding) => ReorderableListView.builder(
                 buildDefaultDragHandles: false,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: padding,
                 onReorder: _reorder,
                 header: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -372,7 +372,6 @@ class _SongEditorPageState extends State<SongEditorPage> {
                   );
                 },
               ),
-            ),
           ),
         );
       },
