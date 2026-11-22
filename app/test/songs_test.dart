@@ -71,13 +71,17 @@ void main() {
       }
     });
 
-    test('changing the meter picks the default accent grouping', () {
+    test('a new meter is played straight; a grouping is chosen afterwards', () {
       const s = SongSection();
-      expect(s.withMeter(7, 8).groups, [2, 2, 3]);
-      expect(s.withMeter(6, 8).groups, [3, 3]);
+      expect(s.withMeter(7, 8).groups, isEmpty);
+      expect(s.withMeter(6, 8).groups, isEmpty);
       expect(s.withMeter(3, 4).groups, isEmpty);
-      // a numerator change that breaks the old grouping drops it
-      expect(s.withMeter(7, 8).copyWith(num: 5).groups, isEmpty);
+      final grouped = s.withMeter(7, 8).copyWith(groups: [2, 2, 3]);
+      expect(grouped.groups, [2, 2, 3]);
+      expect(grouped.copyWith(groups: const <int>[]).groups, isEmpty, reason: 'back to straight');
+      // changing the meter clears an old grouping; a numerator change that breaks it drops it
+      expect(grouped.withMeter(8, 8).groups, isEmpty);
+      expect(grouped.copyWith(num: 5).groups, isEmpty);
     });
 
     test('summary and totals', () {

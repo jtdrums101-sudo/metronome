@@ -108,8 +108,19 @@ void main() {
     await tester.pumpAndSettle();
     s = (await h.saved()).single.sections[1];
     expect((s.num, s.den), (7, 8));
+    expect(s.groups, isEmpty, reason: 'straight by default');
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight-1'))).selected, isTrue);
+    // grouping is an option
+    await tester.tap(find.text('2 + 2 + 3'));
+    await tester.pumpAndSettle();
+    s = (await h.saved()).single.sections[1];
     expect(s.groups, [2, 2, 3]);
-    expect(find.text('2 + 2 + 3'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight-1'))).selected, isFalse);
+    // and Straight takes it away again
+    await tester.tap(find.byKey(const Key('group-straight-1')));
+    await tester.pumpAndSettle();
+    s = (await h.saved()).single.sections[1];
+    expect(s.groups, isEmpty);
   });
 
   testWidgets('a section can be set to announce a word, and cleared again', (tester) async {

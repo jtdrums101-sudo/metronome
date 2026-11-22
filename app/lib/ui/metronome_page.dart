@@ -270,13 +270,19 @@ class _SignatureCard extends StatelessWidget {
               ),
             ],
           ),
-          if (options.length > 1) ...[
+          if (options.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('Accent grouping', style: t.textTheme.labelLarge),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
+                ChoiceChip(
+                  key: const Key('group-straight'),
+                  label: const Text('Straight'),
+                  selected: c.groups.isEmpty,
+                  onSelected: (_) => c.setGroups(const []),
+                ),
                 for (final g in options)
                   ChoiceChip(
                     label: Text(groupingLabel(g)),

@@ -52,14 +52,21 @@ void main() {
     expect(c.bpm, 60);
   });
 
-  test('odd meters get a default grouping, other meters none', () {
+  test('every meter starts straight; a grouping is a choice, and a new meter resets it', () {
     c.setSignature(7, 8);
-    expect(c.groups, [2, 2, 3]);
+    expect(c.groups, isEmpty, reason: 'only the first beat is accented');
+    expect(engine.song.single.groups, isEmpty);
+    c.setGroups([2, 2, 3]);
     expect(engine.song.single.groups, [2, 2, 3]);
+    c.setGroups(const []); // back to straight
+    expect(engine.song.single.groups, isEmpty);
+    c.setGroups([3, 2, 2]);
+    c.setSignature(8, 8);
+    expect(c.groups, isEmpty, reason: 'changing the meter clears the old grouping');
+    c.setSignature(6, 8);
+    expect(c.groups, isEmpty);
     c.setSignature(4, 4);
     expect(c.groups, isEmpty);
-    c.setSignature(6, 8);
-    expect(c.groups, [3, 3]);
   });
 
   test('every grouping option adds up to its numerator', () {

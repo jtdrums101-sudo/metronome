@@ -459,12 +459,18 @@ class _SectionCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (options.length > 1) ...[
+                  if (options.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
                       children: [
+                        ChoiceChip(
+                          key: Key('group-straight-$index'),
+                          label: const Text('Straight'),
+                          selected: s.groups.isEmpty,
+                          onSelected: (_) => onChanged(s.copyWith(groups: const <int>[])),
+                        ),
                         for (final g in options)
                           ChoiceChip(
                             label: Text(groupingLabel(g)),

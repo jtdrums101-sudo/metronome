@@ -40,11 +40,25 @@ void main() {
     expect(find.text('7/8'), findsWidgets);
     expect(engine.song.single.num, 7);
     expect(engine.song.single.den, 8);
+    expect(engine.song.single.groups, isEmpty, reason: 'straight unless a grouping is picked');
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight'))).selected, isTrue);
     expect(find.text('2 + 2 + 3'), findsOneWidget);
 
     await tester.tap(find.text('3 + 2 + 2'));
     await tester.pump();
     expect(engine.song.single.groups, [3, 2, 2]);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight'))).selected, isFalse);
+
+    await tester.tap(find.byKey(const Key('group-straight')));
+    await tester.pump();
+    expect(engine.song.single.groups, isEmpty);
+
+    // 6/8 and 8/8 offer a grouping too, and also start straight
+    await tester.tap(find.widgetWithText(ChoiceChip, '6/8'));
+    await tester.pump();
+    expect(find.text('3 + 3'), findsOneWidget);
+    expect(find.byKey(const Key('group-straight')), findsOneWidget);
+    expect(engine.song.single.groups, isEmpty);
   });
 
   testWidgets('count-in switch enables the count-in bars', (tester) async {

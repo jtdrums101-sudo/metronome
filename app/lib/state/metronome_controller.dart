@@ -106,8 +106,7 @@ class MetronomeController extends ChangeNotifier {
   void setSignature(int num, int den) {
     _num = num.clamp(1, 16);
     _den = allowedDenominators.contains(den) ? den : 4;
-    final opts = groupingOptions(_num, _den);
-    _groups = opts.isEmpty ? const [] : opts.first;
+    _groups = const []; // straight: only the first beat of the bar is accented
     _changed();
   }
 

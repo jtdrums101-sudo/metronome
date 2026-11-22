@@ -70,12 +70,12 @@ class SongSection {
         cue: clearCue ? null : (cue ?? this.cue),
       ).sanitized();
 
-  /// New time signature with the default accent grouping for it (e.g. 7/8 -> 2+2+3).
+  /// New time signature, played straight (only the first beat accented). Accent
+  /// grouping such as 2+2+3 is something the user chooses afterwards.
   SongSection withMeter(int num, int den) {
     final n = num.clamp(1, 16);
     final d = allowedDenominators.contains(den) ? den : 4;
-    final opts = groupingOptions(n, d);
-    return copyWith(num: n, den: d, groups: opts.isEmpty ? const <int>[] : opts.first);
+    return copyWith(num: n, den: d, groups: const <int>[]);
   }
 
   /// Clamps everything into the ranges the engine accepts.
