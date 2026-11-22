@@ -14,6 +14,32 @@ enum SoundRole {
   final String hint;
 }
 
+/// Section names the voice can announce. Order matches the cue words in the
+/// engine (METRO_CUE_WORDS); [key] is what songs store and library.json uses.
+enum CueWord {
+  intro('Intro'),
+  verse('Verse'),
+  preChorus('Pre-chorus'),
+  chorus('Chorus'),
+  bridge('Bridge'),
+  solo('Solo'),
+  breakSection('Break'),
+  fill('Fill'),
+  outro('Outro'),
+  end('End');
+
+  const CueWord(this.label);
+  final String label;
+  String get key => name;
+
+  static CueWord? fromKey(String? key) {
+    for (final c in values) {
+      if (c.name == key) return c;
+    }
+    return null;
+  }
+}
+
 /// Sound choice plus pitch / decay / volume for one [SoundRole].
 class RoleSettings {
   const RoleSettings({
@@ -70,7 +96,11 @@ class Section {
     this.subdiv = 1,
     this.countInBars = 0,
     this.groups = const [],
+    this.cue,
   }) : bpmEnd = bpmEnd ?? bpmStart;
+
+  /// Announced by voice shortly before this section starts.
+  final CueWord? cue;
 
   /// 0 = repeat forever (last section only).
   final int bars;

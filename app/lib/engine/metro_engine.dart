@@ -23,6 +23,13 @@ abstract class MetroEngine {
     required List<int> wordIds,
   });
 
+  /// Section announcements. [wordIds] holds one engine sound id per [CueWord],
+  /// in enum order (-1 = not available).
+  void setCues({required bool enabled, required double gain, required List<int> wordIds});
+
+  /// Speak a section word now, for previews.
+  void previewCue(CueWord cue);
+
   /// Speak one word now (index 0 = "one"), for previews.
   void previewVoice(int wordIndex);
 

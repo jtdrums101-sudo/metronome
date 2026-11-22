@@ -89,6 +89,28 @@ void main() {
     });
   });
 
+  group('cue library (real assets)', () {
+    test('loads all ten section words, one per cue', () async {
+      final engine = FakeEngine();
+      final cues = await CueLibrary.load(engine);
+      expect(cues.available, isTrue);
+      expect(cues.wordSoundIds.length, CueWord.values.length);
+      expect(cues.wordSoundIds.every((id) => id >= 0), isTrue);
+      expect(cues.wordSoundIds.toSet().length, 10, reason: 'distinct sounds');
+      for (final n in engine.loadedLengths) {
+        expect(n, inInclusiveRange(4000, 25000));
+      }
+      expect(engine.names.last, 'Voice End');
+      expect(engine.names.contains('Voice Chorus'), isTrue);
+      expect(engine.names.contains('Voice Break'), isTrue);
+    });
+
+    test('an empty library is not available', () {
+      expect(const CueLibrary([]).available, isFalse);
+      expect(const CueLibrary([-1, -1]).available, isFalse);
+    });
+  });
+
   group('decay scale', () {
     test('far right is natural, left is progressively shorter', () {
       expect(sliderToDecayMs(1.0), 0);

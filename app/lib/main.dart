@@ -11,6 +11,7 @@ Future<void> main() async {
   MetroEngine? engine;
   SoundLibrary? library;
   var voice = const VoiceLibrary([]);
+  var cues = const CueLibrary([]);
   String? error;
   try {
     engine = FfiEngine();
@@ -27,6 +28,11 @@ Future<void> main() async {
     } catch (e) {
       debugPrint('Voice library failed to load: $e'); // metronome works without it
     }
+    try {
+      cues = await CueLibrary.load(engine);
+    } catch (e) {
+      debugPrint('Cue library failed to load: $e');
+    }
   } catch (e) {
     error = e.toString();
   }
@@ -35,6 +41,7 @@ Future<void> main() async {
           engine: engine,
           library: library,
           voice: voice,
+          cues: cues,
           songRepository: FileSongRepository(),
         )
       : StartupErrorApp(message: error ?? 'Unknown error'));

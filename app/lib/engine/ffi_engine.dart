@@ -28,6 +28,8 @@ final class _NSection extends Struct {
   external int groupCount;
   @Array(8)
   external Array<Int32> groups;
+  @Int32()
+  external int cue;
 }
 
 final class _NPosition extends Struct {
@@ -109,6 +111,12 @@ class FfiEngine implements MetroEngine {
       int Function(Pointer<Void>, int, double, int, Pointer<Int32>, int)>(
     'metro_set_voice',
   );
+  late final _setCues = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Int32, Float, Pointer<Int32>, Int32),
+      int Function(Pointer<Void>, int, double, Pointer<Int32>, int)>('metro_set_cues');
+  late final _previewCue = _lib.lookupFunction<
+      Void Function(Pointer<Void>, Int32),
+      void Function(Pointer<Void>, int)>('metro_preview_cue');
   late final _previewVoice = _lib.lookupFunction<
       Void Function(Pointer<Void>, Int32),
       void Function(Pointer<Void>, int)>('metro_preview_voice');
@@ -192,6 +200,23 @@ class FfiEngine implements MetroEngine {
   }
 
   @override
+  void setCues({required bool enabled, required double gain, required List<int> wordIds}) {
+    final ids = calloc<Int32>(wordIds.isEmpty ? 1 : wordIds.length);
+    try {
+      for (var i = 0; i < wordIds.length; i++) {
+        ids[i] = wordIds[i];
+      }
+      final rc = _setCues(_engine, enabled ? 1 : 0, gain, ids, wordIds.length);
+      if (rc != 0) throw EngineException('metro_set_cues failed ($rc)');
+    } finally {
+      calloc.free(ids);
+    }
+  }
+
+  @override
+  void previewCue(CueWord cue) => _previewCue(_engine, cue.index);
+
+  @override
   void previewVoice(int wordIndex) => _previewVoice(_engine, wordIndex);
 
   @override
@@ -217,6 +242,7 @@ class FfiEngine implements MetroEngine {
         n.subdiv = s.subdiv;
         n.countInBars = s.countInBars;
         final g = s.groups.length > _maxGroups ? const <int>[] : s.groups;
+        n.cue = s.cue == null ? 0 : s.cue!.index + 1;
         n.groupCount = g.length;
         for (var k = 0; k < g.length; k++) {
           n.groups[k] = g[k];

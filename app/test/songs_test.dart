@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/engine/fake_engine.dart';
+import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/songs/song.dart';
 import 'package:metronome_app/songs/song_repository.dart';
 import 'package:metronome_app/state/metronome_controller.dart';
@@ -49,6 +50,25 @@ void main() {
       final empty = SongSection.fromJson({});
       expect(empty.bars, 8);
       expect(empty.bpmStart, 120);
+    });
+
+    test('a section cue survives JSON, copyWith and the engine conversion', () {
+      const s = SongSection(bars: 4, cue: CueWord.chorus);
+      final back = SongSection.fromJson(s.toJson());
+      expect(back.cue, CueWord.chorus);
+      expect(s.toJson()['cue'], 'chorus');
+      expect(s.copyWith(bars: 9).cue, CueWord.chorus, reason: 'kept by default');
+      expect(s.copyWith(cue: CueWord.outro).cue, CueWord.outro);
+      expect(s.copyWith(clearCue: true).cue, isNull);
+      expect(s.toEngine().cue, CueWord.chorus);
+      expect(const SongSection().toJson().containsKey('cue'), isFalse);
+      // unknown or missing cue names in a file simply mean no cue
+      expect(SongSection.fromJson({'cue': 'kazoo-solo'}).cue, isNull);
+      expect(SongSection.fromJson({}).cue, isNull);
+      // every cue word is stored under a stable key and found again
+      for (final w in CueWord.values) {
+        expect(CueWord.fromKey(w.key), w);
+      }
     });
 
     test('changing the meter picks the default accent grouping', () {

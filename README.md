@@ -21,10 +21,14 @@ Working and tested:
 - Decay = time for the sound to fade 20 dB; the far right of the slider is the
   recording untouched. Dark theme by default.
 
-- Voice count: spoken "one".."sixteen" (CC0, `app/assets/voice`, rebuild with
-  `tools/prepare_voice.py`). Said on every beat incl. the count-in; optional
-  click mute. Each word is started slightly early (per-word anchor) so its vowel
-  lands on the beat. Subdivision words (and / e / a) are not available yet.
+- Voice: ONE voice for everything - the Piper "ljspeech" neural voice (trained on
+  the public-domain LJ Speech data). Spoken counts "one".."sixteen" on every
+  beat (also in the count-in, optional click mute; each word starts slightly
+  early via a per-word anchor so its vowel lands on the beat) and section
+  announcements (Intro, Verse, Pre-chorus, Chorus, Bridge, Solo, Break, Fill,
+  Outro, End) spoken in the last two beats before a section starts. Regenerate
+  with `tools/make_voice.py` (needs numpy + onnxruntime + the voice model).
+  Words use hand-written pronunciations: check by ear. No subdivision words yet.
 - Songs: sections with bars, tempo (steady or gradual change), meter + accent
   grouping, subdivision and count-in; drag to reorder, repeat, play from the list
   or editor with live progress; stored on the device (`songs.json`, atomic writes).
@@ -33,8 +37,8 @@ Not built yet: playlists, export UI (the engine can already export a song to WAV
 background playback service on Android, ads.
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # 144 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 57+ tests, incl. real-engine FFI tests
+    cd core && ./build.sh                 # 158 engine checks, builds libmetronome_core.dylib
+    cd ../app && flutter test             # 75 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

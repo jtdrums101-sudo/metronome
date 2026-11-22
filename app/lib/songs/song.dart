@@ -24,7 +24,11 @@ class SongSection {
     this.subdiv = 1,
     this.countInBars = 0,
     this.groups = const [],
+    this.cue,
   }) : bpmEnd = bpmEnd ?? bpmStart;
+
+  /// Spoken before this section starts (when voice cues are on).
+  final CueWord? cue;
 
   final String name;
   final int bars;
@@ -50,6 +54,8 @@ class SongSection {
     int? subdiv,
     int? countInBars,
     List<int>? groups,
+    CueWord? cue,
+    bool clearCue = false,
   }) =>
       SongSection(
         name: name ?? this.name,
@@ -61,6 +67,7 @@ class SongSection {
         subdiv: subdiv ?? this.subdiv,
         countInBars: countInBars ?? this.countInBars,
         groups: groups ?? this.groups,
+        cue: clearCue ? null : (cue ?? this.cue),
       ).sanitized();
 
   /// New time signature with the default accent grouping for it (e.g. 7/8 -> 2+2+3).
@@ -88,6 +95,7 @@ class SongSection {
       subdiv: subdiv.clamp(1, 8),
       countInBars: countInBars.clamp(0, 8),
       groups: g,
+      cue: cue,
     );
   }
 
@@ -100,6 +108,7 @@ class SongSection {
         subdiv: subdiv,
         countInBars: countInBars,
         groups: groups,
+        cue: cue,
       );
 
   Map<String, dynamic> toJson() => {
@@ -112,6 +121,7 @@ class SongSection {
         'subdiv': subdiv,
         'countInBars': countInBars,
         'groups': groups,
+        if (cue != null) 'cue': cue!.key,
       };
 
   factory SongSection.fromJson(Map<String, dynamic> j) {
@@ -128,6 +138,7 @@ class SongSection {
       subdiv: i('subdiv', 1),
       countInBars: i('countInBars', 0),
       groups: [for (final g in (j['groups'] as List? ?? const [])) _asInt(g) ?? 1],
+      cue: CueWord.fromKey(j['cue'] as String?),
     ).sanitized();
   }
 

@@ -1,4 +1,5 @@
-Spoken numbers are cut from "Numbers from one to a million" by rfc1394,
-released under CC0 (public domain).
-https://opengameart.org/content/numbers-one-million
-Edits: split into single words, trimmed, loudness-matched and faded.
+Spoken words are generated with the Piper "ljspeech" voice (MIT-licensed Piper TTS),
+trained on the public-domain LJ Speech dataset by Keith Ito.
+https://keithito.com/LJ-Speech-Dataset/
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+Edits: trimmed, loudness-matched and faded.

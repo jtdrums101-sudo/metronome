@@ -1,0 +1,52 @@
+[
+  {
+    "key": "intro",
+    "label": "Intro",
+    "file": "intro.wav"
+  },
+  {
+    "key": "verse",
+    "label": "Verse",
+    "file": "verse.wav"
+  },
+  {
+    "key": "preChorus",
+    "label": "Pre-chorus",
+    "file": "preChorus.wav"
+  },
+  {
+    "key": "chorus",
+    "label": "Chorus",
+    "file": "chorus.wav"
+  },
+  {
+    "key": "bridge",
+    "label": "Bridge",
+    "file": "bridge.wav"
+  },
+  {
+    "key": "solo",
+    "label": "Solo",
+    "file": "solo.wav"
+  },
+  {
+    "key": "breakSection",
+    "label": "Break",
+    "file": "breakSection.wav"
+  },
+  {
+    "key": "fill",
+    "label": "Fill",
+    "file": "fill.wav"
+  },
+  {
+    "key": "outro",
+    "label": "Outro",
+    "file": "outro.wav"
+  },
+  {
+    "key": "end",
+    "label": "End",
+    "file": "end.wav"
+  }
+]

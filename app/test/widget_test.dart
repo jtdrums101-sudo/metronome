@@ -74,7 +74,8 @@ void main() {
       library: testLibrary,
       voice: const VoiceLibrary([5, 6, 7, 8]),
     ));
-    expect(find.text('Voice count'), findsOneWidget);
+    expect(find.text('Count the beats'), findsOneWidget);
+    expect(find.text('Announce song sections'), findsNothing, reason: 'no cue recordings in this test');
     expect(engine.voiceEnabled, isFalse);
     await tester.tap(find.byKey(const Key('voice-switch')));
     await tester.pump();
@@ -86,9 +87,32 @@ void main() {
     expect(engine.voicePreviews, [0]);
   });
 
+  testWidgets('cues switch announces sections and controls the engine', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final engine = FakeEngine();
+    await tester.pumpWidget(MetronomeApp(
+      engine: engine,
+      library: testLibrary,
+      cues: const CueLibrary([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    ));
+    expect(find.text('Announce song sections'), findsOneWidget);
+    expect(find.text('Count the beats'), findsNothing, reason: 'no counting voice available');
+    expect(engine.cuesEnabled, isTrue, reason: 'on by default');
+    await tester.tap(find.byKey(const Key('cues-switch')));
+    await tester.pump();
+    expect(engine.cuesEnabled, isFalse);
+    await tester.tap(find.byKey(const Key('cues-switch')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('voice-preview')));
+    expect(engine.cuePreviews, [CueWord.chorus]);
+  });
+
   testWidgets('voice card is hidden when no voice recordings are available', (tester) async {
     await pumpApp(tester);
-    expect(find.text('Voice count'), findsNothing);
+    expect(find.text('Count the beats'), findsNothing);
+    expect(find.text('Announce song sections'), findsNothing);
   });
 
   testWidgets('no layout overflow on a small phone (360x640), every tab and a 12/8 meter',

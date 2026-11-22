@@ -14,19 +14,21 @@ const maxBpm = 300;
 /// Holds the live metronome settings and keeps the engine in sync.
 class MetronomeController extends ChangeNotifier {
   MetronomeController(this.engine, this.library,
-      {this.voice = const VoiceLibrary([])})
+      {this.voice = const VoiceLibrary([]), this.cues = const CueLibrary([])})
       : _defaults = defaultRolesFor(library) {
     _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
       engine.setRole(e.key, e.value);
     }
     _pushVoice();
+    _pushCues();
     _pushSong();
   }
 
   final MetroEngine engine;
   final SoundLibrary library;
   final VoiceLibrary voice;
+  final CueLibrary cues;
   final Map<SoundRole, RoleSettings> _defaults;
 
   int _bpm = 120;
@@ -41,6 +43,7 @@ class MetronomeController extends ChangeNotifier {
   bool _voiceEnabled = false;
   double _voiceGain = 1.0;
   bool _clickMuted = false;
+  bool _cuesEnabled = true;
   Position _pos = const Position();
   late final Map<SoundRole, RoleSettings> _roles;
   final List<DateTime> _taps = [];
@@ -59,6 +62,8 @@ class MetronomeController extends ChangeNotifier {
   bool get voiceEnabled => _voiceEnabled;
   double get voiceGain => _voiceGain;
   bool get clickMuted => _clickMuted;
+  bool get cuesAvailable => cues.available;
+  bool get cuesEnabled => _cuesEnabled;
   Position get position => _pos;
   RoleSettings role(SoundRole r) => _roles[r]!;
   RoleSettings defaultFor(SoundRole r) => _defaults[r]!;
@@ -136,8 +141,24 @@ class MetronomeController extends ChangeNotifier {
   void setVoiceGain(double g) {
     _voiceGain = g.clamp(0.0, 1.5);
     _pushVoice();
+    _pushCues();
     notifyListeners();
   }
+
+  /// Announce song sections ("chorus", "break", ...) before they start.
+  void setCuesEnabled(bool on) {
+    _cuesEnabled = on;
+    _pushCues();
+    notifyListeners();
+  }
+
+  void previewCue(CueWord cue) => engine.previewCue(cue);
+
+  void _pushCues() => engine.setCues(
+        enabled: _cuesEnabled && cues.available,
+        gain: _voiceGain,
+        wordIds: cues.wordSoundIds,
+      );
 
   /// Only has an effect while the voice count is on.
   void setClickMuted(bool muted) {

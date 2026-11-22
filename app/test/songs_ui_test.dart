@@ -112,6 +112,25 @@ void main() {
     expect(find.text('2 + 2 + 3'), findsOneWidget);
   });
 
+  testWidgets('a section can be set to announce a word, and cleared again', (tester) async {
+    final h = await pump(tester, songs: [two]);
+    await tester.tap(find.text('Two parts'));
+    await tester.pumpAndSettle();
+    final dd = find.byKey(const Key('cue-1'));
+    await tester.ensureVisible(dd);
+    await tester.tap(dd);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chorus').last);
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections[1].cue, CueWord.chorus);
+
+    await tester.tap(find.byKey(const Key('cue-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nothing').last);
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections[1].cue, isNull);
+  });
+
   testWidgets('count-in per section can be changed', (tester) async {
     final h = await pump(tester, songs: [two]);
     await tester.tap(find.text('Two parts'));

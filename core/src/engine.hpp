@@ -32,9 +32,17 @@ struct VoiceCfg {
   VoiceCfg() { for (int& w : words) w = -1; }
 };
 
+struct CueCfg {
+  bool enabled = false;
+  float gain = 1.0f;
+  int words[METRO_CUE_WORDS];
+  CueCfg() { for (int& w : words) w = -1; }
+};
+
 struct Config {
   std::vector<SamplePtr> sounds;
   VoiceCfg voice;
+  CueCfg cues;
   RoleCfg roles[METRO_ROLE_COUNT];
   std::vector<MetroSection> song;
   bool loop = false;
@@ -45,6 +53,12 @@ struct Config {
 struct VoiceEvent {
   int64_t startFrame;
   int word;
+};
+
+// A section announcement that was started (for tests): start frame and cue (1-based).
+struct CueEvent {
+  int64_t startFrame;
+  int cue;
 };
 
 struct Event {
@@ -67,6 +81,7 @@ class Player {
   // One-shots that work while stopped.
   void preview(int role) { triggerRole(role, 1.0f, framesDone_, framesDone_); }
   void previewVoice(int word);
+  void previewCue(int cue);  // cue is 0-based
   bool running() const { return running_; }
 
   // Interleaved stereo. Output is bit-identical regardless of block size.
@@ -83,6 +98,7 @@ class Player {
   void enableEventLog(bool on) { logOn_ = on; }
   const std::vector<Event>& log() const { return log_; }
   const std::vector<VoiceEvent>& voiceLog() const { return voiceLog_; }
+  const std::vector<CueEvent>& cueLog() const { return cueLog_; }
 
  private:
   struct Voice {
@@ -103,6 +119,7 @@ class Player {
   };
 
   void emitNext(int64_t blockStart);
+  void announce(int cue, int64_t frame, int64_t blockStart);
   void nextSection();
   void triggerRole(int role, float gain, int64_t frame, int64_t blockStart);
   void triggerSound(int soundId, float semitones, float decayMs, float gain,
@@ -122,6 +139,8 @@ class Player {
   bool logOn_ = false;
   std::vector<Event> log_;
   std::vector<VoiceEvent> voiceLog_;
+  std::vector<CueEvent> cueLog_;
+  bool firstEventDone_ = false;
 };
 
 std::vector<SamplePtr> makeBuiltinSounds(int rate);

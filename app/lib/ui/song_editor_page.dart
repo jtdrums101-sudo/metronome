@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../engine/models.dart' show CueWord;
 import '../songs/song.dart';
 import '../state/meter.dart';
 import '../state/metronome_controller.dart';
@@ -487,6 +488,30 @@ class _SectionCard extends StatelessWidget {
                           selected: s.countInBars == n,
                           onSelected: (_) => onChanged(s.copyWith(countInBars: n)),
                         ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Tooltip(
+                        message: 'Spoken during the last two beats before this section starts',
+                        child: Text('Voice announces', style: t.textTheme.labelLarge),
+                      ),
+                      DropdownButton<CueWord?>(
+                        key: Key('cue-$index'),
+                        value: s.cue,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          const DropdownMenuItem<CueWord?>(value: null, child: Text('Nothing')),
+                          for (final w in CueWord.values)
+                            DropdownMenuItem<CueWord?>(value: w, child: Text(w.label)),
+                        ],
+                        onChanged: (w) =>
+                            onChanged(w == null ? s.copyWith(clearCue: true) : s.copyWith(cue: w)),
+                      ),
                     ],
                   ),
                 ],

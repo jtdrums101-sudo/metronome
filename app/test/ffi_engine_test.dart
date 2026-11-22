@@ -169,6 +169,51 @@ void main() {
       expect(seconds, closeTo(estimate, 0.005));
     });
 
+    test('a section cue is spoken in the last bar before the section (real voice, real engine)', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final lib = await SoundLibrary.load(e);
+      final cues = await CueLibrary.load(e);
+      expect(cues.available, isTrue);
+      final wb = lib.bySlug('woodblock-classic')!.engineId;
+      for (final r in SoundRole.values) {
+        e.setRole(r, RoleSettings(soundId: wb, gain: 0));
+      }
+      // clicks muted: any energy comes from the spoken cue. 60 bpm, 4/4: beats at 0,1,2,...
+      // section 1 = bars 0..1 (beats 0-7), section 2 (Chorus) starts at beat 8.
+      e.setSong(const [
+        SongSection(bars: 2, bpmStart: 60),
+        SongSection(bars: 2, bpmStart: 60, cue: CueWord.chorus),
+      ].map((s) => s.toEngine()).toList());
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      List<double> render(String name, bool on) {
+        e.setCues(enabled: on, gain: 1.0, wordIds: cues.wordSoundIds);
+        final path = '${dir.path}/$name.wav';
+        e.exportWav(path);
+        final b = File(path).readAsBytesSync();
+        final bd = ByteData.sublistView(b);
+        final frames = (b.length - 44) ~/ 4;
+        return [for (var i = 0; i < frames; i++) bd.getInt16(44 + i * 4, Endian.little) / 32768.0];
+      }
+
+      double energy(List<double> x, double fromSec, double toSec) {
+        var acc = 0.0;
+        for (var i = (fromSec * 48000).round(); i < (toSec * 48000).round() && i < x.length; i++) {
+          acc += x[i] * x[i];
+        }
+        return acc;
+      }
+
+      final on = render('on', true);
+      final off = render('off', false);
+      // announced at beat 6 (6.0 s) = two beats before the section; "Chorus" lasts ~0.7 s
+      expect(energy(off, 0, 14), lessThan(1e-9), reason: 'clicks are muted');
+      expect(energy(on, 6.0, 6.8), greaterThan(1.0), reason: 'the word is spoken');
+      expect(energy(on, 0, 5.9), lessThan(1e-9), reason: 'nothing before it');
+      expect(energy(on, 7.2, 14), lessThan(1e-9), reason: 'nothing after it');
+    });
+
     test('endless songs cannot be exported', () {
       e.setSong(const [Section(bars: 0, bpmStart: 120)]);
       expect(() => e.exportWav('/tmp/never.wav'), throwsA(isA<EngineException>()));

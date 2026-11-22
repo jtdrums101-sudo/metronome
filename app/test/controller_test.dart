@@ -126,6 +126,29 @@ void main() {
     });
   });
 
+  group('section cues', () {
+    test('are on by default and handed to the engine with the words', () {
+      final e2 = FakeEngine();
+      final cc = MetronomeController(e2, testLibrary, cues: const CueLibrary([7, 8, 9, 10, 11, 12, 13, 14, 15, 16]));
+      addTearDown(cc.dispose);
+      expect(cc.cuesAvailable, isTrue);
+      expect(cc.cuesEnabled, isTrue);
+      expect(e2.cuesEnabled, isTrue);
+      expect(e2.cueWords.length, 10);
+      cc.setCuesEnabled(false);
+      expect(e2.cuesEnabled, isFalse);
+      cc.setVoiceGain(0.5);
+      expect(e2.cuesGain, 0.5, reason: 'one volume for all voice');
+      cc.previewCue(CueWord.outro);
+      expect(e2.cuePreviews, [CueWord.outro]);
+    });
+
+    test('without recordings the engine is told cues are off', () {
+      expect(c.cuesAvailable, isFalse);
+      expect(engine.cuesEnabled, isFalse);
+    });
+  });
+
   test('play/stop drive the engine and reset the position', () {
     c.togglePlay();
     expect(c.playing, isTrue);

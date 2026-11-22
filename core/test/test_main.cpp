@@ -213,6 +213,86 @@ static Config voiceConfig(std::vector<MetroSection> song) {
   return c;
 }
 
+static MetroSection withCue(MetroSection s, int cue) { s.cue = cue; return sanitize(s); }
+
+static Config cueConfig(std::vector<MetroSection> song, bool loop = false) {
+  Config c = baseConfig(std::move(song), loop);
+  c.sounds = {tone(1000, 0.05), tone(400, 0.3), tone(450, 0.3), tone(500, 0.3), tone(550, 0.3)};
+  for (auto& r : c.roles) r = {0, 0, 0, 1.0f};
+  c.cues.enabled = true;
+  for (int i = 0; i < METRO_CUE_WORDS; ++i) c.cues.words[i] = 1 + (i % 4);
+  return c;
+}
+
+static void test_cues() {
+  std::printf("section cues\n");
+  // 120 bpm = 22050 frames/beat. A: 2 bars 4/4 (beats 0-7), B: 2 bars (8-15), C: 1 bar 3/4 (16-18)
+  Player p(cueConfig({withCue(sec(2, 120, 4, 4), 1), withCue(sec(2, 120, 4, 4), 4),
+                      withCue(sec(1, 120, 3, 4, 1, 1), 9)}), SR);
+  p.enableEventLog(true);
+  p.start(); runToEnd(p);
+  auto& C = p.cueLog();
+  CHECK(C.size() == 3, "got %zu announcements", C.size());
+  if (C.size() == 3) {
+    CHECK(C[0].cue == 1 && C[0].startFrame == 0, "first section announced on the first beat");
+    // chorus (cue 4): last bar of A = beats 4-7, announce at its 3rd beat = beat 6
+    CHECK(C[1].cue == 4 && C[1].startFrame == 6 * 22050, "chorus at %lld", (long long)C[1].startFrame);
+    // outro (cue 9): last bar of B = beats 12-15, announced at beat 14, i.e. before C's count-in
+    CHECK(C[2].cue == 9 && C[2].startFrame == 14 * 22050, "outro at %lld", (long long)C[2].startFrame);
+  }
+
+  // in a 3/4 last bar the announcement is at beat 2 of 3
+  Player q(cueConfig({sec(1, 120, 3, 4), withCue(sec(1, 120, 4, 4), 2)}), SR);
+  q.enableEventLog(true);
+  q.start(); runToEnd(q);
+  CHECK(q.cueLog().size() == 1 && q.cueLog()[0].startFrame == 1 * 22050, "3/4: announced on beat 2 of the last bar");
+
+  // looping: the last section announces the first section's cue again
+  Player l(cueConfig({withCue(sec(1, 120, 4, 4), 1), sec(1, 120, 4, 4)}, true), SR);
+  l.enableEventLog(true);
+  l.start();
+  renderAll(l, SR * 12, 1024);
+  auto& L = l.cueLog();
+  CHECK(L.size() >= 2 && L[0].startFrame == 0 && L[1].cue == 1 && L[1].startFrame == 6 * 22050,
+        "loop wrap announces the first section at the end of the last: %zu", L.size());
+
+  // a section with no cue, a disabled cue switch, or an empty word table: silence
+  Player n(cueConfig({sec(1, 120, 4, 4), sec(1, 120, 4, 4)}), SR);
+  n.enableEventLog(true); n.start(); runToEnd(n);
+  CHECK(n.cueLog().empty(), "sections without a cue are not announced");
+  Config off = cueConfig({withCue(sec(1, 120, 4, 4), 1)});
+  off.cues.enabled = false;
+  Player o(off, SR); o.enableEventLog(true); o.start(); runToEnd(o);
+  CHECK(o.cueLog().empty(), "cues switched off");
+  Config none = cueConfig({withCue(sec(1, 120, 4, 4), 1)});
+  for (int& w : none.cues.words) w = -1;
+  Player m(none, SR); m.enableEventLog(true); m.start(); runToEnd(m);
+  CHECK(m.cueLog().empty(), "no recordings loaded");
+  // out-of-range cue numbers are ignored by sanitize
+  MetroSection bad = sec(1, 120, 4, 4); bad.cue = 99;
+  CHECK(sanitize(bad).cue == 0, "bad cue repaired");
+}
+
+static void test_cue_audio() {
+  std::printf("cue audio is audible and identical for any block size\n");
+  auto render = [&](int block, bool cuesOn) {
+    Config c = cueConfig({sec(2, 120, 4, 4), withCue(sec(1, 120, 4, 4), 2)});
+    c.cues.enabled = cuesOn;
+    Player p(c, SR); p.start();
+    return renderAll(p, 22050 * 12, block);
+  };
+  auto ref = render(4096, true);
+  CHECK(render(64, true) == ref, "block 64 differs");
+  CHECK(render(500, true) == ref, "block 500 differs");
+  auto off = render(4096, false);
+  // cue 2 = 450 Hz tone, announced at beat 6 (frame 132300); the 1 kHz click dies in 50 ms
+  auto maxIn = [](const std::vector<float>& v, int64_t a, int64_t b) {
+    float m = 0; for (int64_t i = a; i < b; ++i) m = std::max(m, std::fabs(v[2 * i])); return m;
+  };
+  CHECK(maxIn(ref, 132300 + 3000, 132300 + 6000) > 0.3f, "cue is audible");
+  CHECK(maxIn(off, 132300 + 3000, 132300 + 6000) < 0.01f, "and absent when switched off");
+}
+
 static void test_voice() {
   std::printf("voice counting\n");
   // 4/4 at 120 bpm (22050 frames/beat), 1 bar count-in + 1 bar
@@ -354,6 +434,8 @@ int main() {
   test_loop();
   test_endless();
   test_block_invariance();
+  test_cues();
+  test_cue_audio();
   test_voice();
   test_voice_audio();
   test_pitch_and_decay();

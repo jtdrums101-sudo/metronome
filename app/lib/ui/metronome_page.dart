@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../engine/models.dart' show CueWord;
 import '../state/meter.dart';
 import '../state/metronome_controller.dart';
 import 'hold_repeat_button.dart';
@@ -41,7 +42,7 @@ class MetronomePage extends StatelessWidget {
                   _SubdivisionCard(controller: c),
                   const SizedBox(height: 12),
                   _CountInCard(controller: c),
-                  if (c.voiceAvailable) ...[
+                  if (c.voiceAvailable || c.cuesAvailable) ...[
                     const SizedBox(height: 12),
                     _VoiceCard(controller: c),
                   ],
@@ -368,21 +369,30 @@ class _VoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final t = Theme.of(context);
+    final active = c.voiceEnabled || (c.cuesEnabled && c.cuesAvailable);
     return _Card(
-      title: 'Voice count',
-      trailing: Switch(
-        key: const Key('voice-switch'),
-        value: c.voiceEnabled,
-        onChanged: c.setVoiceEnabled,
-      ),
+      title: 'Voice',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Says "one, two, three, four…" on every beat',
-              style: t.textTheme.bodyMedium
-                  ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
+          if (c.voiceAvailable)
+            SwitchListTile(
+              key: const Key('voice-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Count the beats'),
+              subtitle: const Text('Says "one, two, three, four…" on every beat'),
+              value: c.voiceEnabled,
+              onChanged: c.setVoiceEnabled,
+            ),
+          if (c.cuesAvailable)
+            SwitchListTile(
+              key: const Key('cues-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Announce song sections'),
+              subtitle: const Text('Says "chorus", "break", … just before a section starts'),
+              value: c.cuesEnabled,
+              onChanged: c.setCuesEnabled,
+            ),
           Row(
             children: [
               const SizedBox(width: 64, child: Text('Volume')),
@@ -393,24 +403,27 @@ class _VoiceCard extends StatelessWidget {
                   min: 0,
                   max: 1.5,
                   divisions: 30,
-                  onChanged: c.voiceEnabled ? c.setVoiceGain : null,
+                  onChanged: active ? c.setVoiceGain : null,
                 ),
               ),
               IconButton.filledTonal(
                 key: const Key('voice-preview'),
                 tooltip: 'Hear the voice',
-                onPressed: c.voiceEnabled ? c.previewVoice : null,
+                onPressed: !active
+                    ? null
+                    : (c.voiceEnabled ? c.previewVoice : () => c.previewCue(CueWord.chorus)),
                 icon: const Icon(Icons.record_voice_over),
               ),
             ],
           ),
-          SwitchListTile(
-            key: const Key('click-switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Play the click as well'),
-            value: !c.clickMuted,
-            onChanged: c.voiceEnabled ? (on) => c.setClickMuted(!on) : null,
-          ),
+          if (c.voiceAvailable)
+            SwitchListTile(
+              key: const Key('click-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Play the click as well'),
+              value: !c.clickMuted,
+              onChanged: c.voiceEnabled ? (on) => c.setClickMuted(!on) : null,
+            ),
         ],
       ),
     );

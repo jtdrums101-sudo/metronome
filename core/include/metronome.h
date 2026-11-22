@@ -31,6 +31,7 @@ enum {
 
 #define METRO_MAX_GROUPS 8
 #define METRO_VOICE_WORDS 16 /* spoken counts "one".."sixteen" */
+#define METRO_CUE_WORDS 10   /* spoken section names (intro, verse, ...) */
 
 /* One section of a song. bpm is per denominator-note (6/8 @120 = 120 eighths/min). */
 typedef struct {
@@ -43,6 +44,7 @@ typedef struct {
   int32_t countInBars;  /* count-in bars played before this section (0 = none) */
   int32_t groupCount;   /* odd-meter grouping, e.g. 7/8 = {2,2,3}; 0 or 1 = none */
   int32_t groups[METRO_MAX_GROUPS];
+  int32_t cue;          /* section name to announce before it starts: 0 = none, k = cue word k (1-based) */
 } MetroSection;
 
 typedef struct {
@@ -86,6 +88,13 @@ METRO_API int32_t metro_set_sound_anchor(MetroEngine* e, int32_t soundId, float 
  * muteClick = speak only, no click. gain 0..2. */
 METRO_API int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain,
                                   int32_t muteClick, const int32_t* soundIds, int32_t count);
+/* Section announcements: when a section has a cue, its word is spoken during the
+ * last two beats of the bar before the section starts (for the first section: at
+ * the very start). soundIds[i] is cue word i+1 (-1 = missing), count <= METRO_CUE_WORDS. */
+METRO_API int32_t metro_set_cues(MetroEngine* e, int32_t enabled, float gain,
+                                 const int32_t* soundIds, int32_t count);
+/* Speak cue word cueIndex (0-based) now, for previews. */
+METRO_API void metro_preview_cue(MetroEngine* e, int32_t cueIndex);
 /* Speak one word now (wordIndex 0 = "one"), for previews. */
 METRO_API void metro_preview_voice(MetroEngine* e, int32_t wordIndex);
 

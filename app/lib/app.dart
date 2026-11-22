@@ -13,11 +13,13 @@ class MetronomeApp extends StatefulWidget {
     required this.engine,
     required this.library,
     this.voice = const VoiceLibrary([]),
+    this.cues = const CueLibrary([]),
     this.songRepository,
   });
   final MetroEngine engine;
   final SoundLibrary library;
   final VoiceLibrary voice;
+  final CueLibrary cues;
 
   /// Where songs are stored; defaults to an in-memory store (tests).
   final SongRepository? songRepository;
@@ -28,7 +30,8 @@ class MetronomeApp extends StatefulWidget {
 
 class _MetronomeAppState extends State<MetronomeApp> {
   late final MetronomeController controller =
-      MetronomeController(widget.engine, widget.library, voice: widget.voice);
+      MetronomeController(widget.engine, widget.library,
+          voice: widget.voice, cues: widget.cues);
   late final SongsController songs =
       SongsController(widget.songRepository ?? MemorySongRepository())..load();
 

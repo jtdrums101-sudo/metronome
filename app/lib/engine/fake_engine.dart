@@ -50,6 +50,21 @@ class FakeEngine implements MetroEngine {
     voiceWords = wordIds;
   }
 
+  bool cuesEnabled = false;
+  double cuesGain = 1;
+  List<int> cueWords = const [];
+  final List<CueWord> cuePreviews = [];
+
+  @override
+  void setCues({required bool enabled, required double gain, required List<int> wordIds}) {
+    cuesEnabled = enabled;
+    cuesGain = gain;
+    cueWords = wordIds;
+  }
+
+  @override
+  void previewCue(CueWord cue) => cuePreviews.add(cue);
+
   @override
   void previewVoice(int wordIndex) => voicePreviews.add(wordIndex);
 

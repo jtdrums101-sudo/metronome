@@ -166,3 +166,32 @@ class VoiceLibrary {
     return VoiceLibrary(ids);
   }
 }
+
+/// The spoken section names (intro, verse, chorus, ...) shipped in assets/cues.
+class CueLibrary {
+  const CueLibrary(this.wordSoundIds);
+
+  /// Engine sound id per [CueWord] in enum order (-1 = missing).
+  final List<int> wordSoundIds;
+
+  bool get available => wordSoundIds.any((id) => id >= 0);
+
+  static Future<CueLibrary> load(
+    MetroEngine engine, {
+    AssetBundle? bundle,
+    String dir = 'assets/cues',
+  }) async {
+    final b = bundle ?? rootBundle;
+    final manifest = (jsonDecode(await b.loadString('$dir/library.json')) as List)
+        .cast<Map<String, dynamic>>();
+    final ids = List<int>.filled(CueWord.values.length, -1);
+    for (final m in manifest) {
+      final cue = CueWord.fromKey(m['key'] as String?);
+      if (cue == null) continue;
+      final data = await b.load('$dir/${m['file']}');
+      final wav = decodeWav(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      ids[cue.index] = engine.loadSound('Voice ${m['label']}', wav.samples, wav.sampleRate);
+    }
+    return CueLibrary(ids);
+  }
+}

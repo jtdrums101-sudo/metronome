@@ -8,6 +8,7 @@
 namespace metro {
 
 MetroSection sanitize(MetroSection s) {
+  s.cue = (s.cue >= 0 && s.cue <= METRO_CUE_WORDS) ? s.cue : 0;
   s.bars = std::max(0, s.bars);
   s.bpmStart = std::clamp(s.bpmStart, 10.0, 400.0);
   s.bpmEnd = std::clamp(s.bpmEnd, 10.0, 400.0);
@@ -36,6 +37,8 @@ void Player::start() {
   voices_.clear();
   log_.clear();
   voiceLog_.clear();
+  cueLog_.clear();
+  firstEventDone_ = false;
   pendingPos_.clear();
   pos_ = MetroPosition{};
   if (cfg_.song.empty()) {
@@ -96,6 +99,20 @@ void Player::triggerSound(int soundId, float semitones, float decayMs, float gai
   voices_.push_back(std::move(v));
 }
 
+void Player::announce(int cue, int64_t frame, int64_t blockStart) {
+  if (!cfg_.cues.enabled || cue < 1 || cue > METRO_CUE_WORDS) return;
+  const int id = cfg_.cues.words[cue - 1];
+  if (id < 0 || id >= int(cfg_.sounds.size())) return;
+  triggerSound(id, 0, 0, cfg_.cues.gain, frame, blockStart, false);
+  if (logOn_) cueLog_.push_back({frame, cue});
+}
+
+void Player::previewCue(int cue) {
+  if (cue < 0 || cue >= METRO_CUE_WORDS) return;
+  const int id = cfg_.cues.words[cue];
+  if (id >= 0) triggerSound(id, 0, 0, cfg_.cues.gain, framesDone_, framesDone_, false);
+}
+
 void Player::previewVoice(int word) {
   if (word < 0 || word >= METRO_VOICE_WORDS) return;
   triggerSound(cfg_.voice.words[word], 0, 0, cfg_.voice.gain, framesDone_, framesDone_, true);
@@ -152,6 +169,19 @@ void Player::emitNext(int64_t blockStart) {
         voiceLog_.push_back({std::max<int64_t>(frame - std::llround(a), blockStart), c_.beat});
       }
     }
+  }
+
+  // Section announcements. The first section is announced on the very first beat;
+  // every later one during the last two beats of the bar before it starts.
+  if (!firstEventDone_) {
+    firstEventDone_ = true;
+    announce(cfg_.song[0].cue, frame, blockStart);
+  }
+  if (!ci && c_.sub == 0 && S.bars > 0 && c_.bar == S.bars - 1 &&
+      c_.beat == std::max(0, S.num - 2)) {
+    int next = c_.sec + 1;
+    if (next >= int(cfg_.song.size())) next = cfg_.loop ? 0 : -1;
+    if (next >= 0) announce(cfg_.song[next].cue, frame, blockStart);
   }
 
   MetroPosition p{};
@@ -331,6 +361,22 @@ int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain, int32_t mut
   v.muteClick = muteClick != 0;
   for (int i = 0; i < METRO_VOICE_WORDS; ++i) v.words[i] = i < count ? soundIds[i] : -1;
   return 0;
+}
+
+int32_t metro_set_cues(MetroEngine* e, int32_t enabled, float gain, const int32_t* soundIds,
+                       int32_t count) {
+  if (count < 0 || count > METRO_CUE_WORDS || (count > 0 && !soundIds)) return -1;
+  std::lock_guard<std::mutex> l(e->m);
+  CueCfg& c = e->p.config().cues;
+  c.enabled = enabled != 0;
+  c.gain = std::clamp(gain, 0.0f, 2.0f);
+  for (int i = 0; i < METRO_CUE_WORDS; ++i) c.words[i] = i < count ? soundIds[i] : -1;
+  return 0;
+}
+
+void metro_preview_cue(MetroEngine* e, int32_t cueIndex) {
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.previewCue(cueIndex);
 }
 
 void metro_preview_voice(MetroEngine* e, int32_t wordIndex) {
