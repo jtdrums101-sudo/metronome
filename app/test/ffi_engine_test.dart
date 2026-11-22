@@ -1,0 +1,87 @@
+// Integration test against the REAL C++ core. Needs the built library:
+//   (cd ../core && ./build.sh)   then   flutter test
+// Set METRO_CORE_LIB to override the library path.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metronome_app/engine/ffi_engine.dart';
+import 'package:metronome_app/engine/models.dart';
+
+String? _libPath() {
+  final env = Platform.environment['METRO_CORE_LIB'];
+  if (env != null && env.isNotEmpty) return env;
+  final f = File('../core/out/libmetronome_core.dylib');
+  return f.existsSync() ? f.absolute.path : null;
+}
+
+void main() {
+  final lib = _libPath();
+  final skip = lib == null ? 'core library not built (run core/build.sh)' : false;
+
+  group('FfiEngine against the real core', () {
+    late FfiEngine e;
+    setUp(() => e = FfiEngine(openAudio: false, libraryPath: lib));
+    tearDown(() => e.dispose());
+
+    test('exposes the built-in sounds', () {
+      expect(e.soundNames.length, greaterThanOrEqualTo(5));
+      expect(e.soundNames.first.toLowerCase(), contains('woodblock'));
+    });
+
+    test('exports a WAV whose length matches the song exactly', () {
+      // 1 bar count-in + 2 bars of 3/4 at 90 bpm, 48 kHz = 9 beats * 32000 frames
+      e.setSong(const [
+        Section(bars: 2, bpmStart: 90, num: 3, den: 4, countInBars: 1),
+      ]);
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/song.wav';
+      final frames = e.exportWav(path, bits: 24);
+      expect(frames, 9 * 32000);
+      final f = File(path);
+      expect(f.lengthSync(), 44 + frames * 2 * 3);
+      final head = f.readAsBytesSync().sublist(0, 12);
+      expect(String.fromCharCodes(head.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(head.sublist(8, 12)), 'WAVE');
+    });
+
+    test('struct layout: odd-meter grouping and tempo ramp survive the FFI boundary', () {
+      e.setSong(const [
+        Section(bars: 1, bpmStart: 120, num: 7, den: 8, groups: [2, 2, 3]),
+        Section(bars: 2, bpmStart: 60, bpmEnd: 120, num: 4, den: 4, subdiv: 2),
+      ]);
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final frames = e.exportWav('${dir.path}/a.wav');
+      // section 1: 7 beats @ 120 bpm, 48 kHz -> 24000 frames per beat
+      final s1 = 7 * 24000;
+      // section 2: 8 beats ramping 60..120 bpm, beat j lasts 60/(60+60*j/8) s
+      var s2 = 0.0;
+      for (var j = 0; j < 8; j++) {
+        s2 += 60 / (60 + 60 * j / 8) * 48000;
+      }
+      expect((frames - (s1 + s2)).abs(), lessThan(3));
+    });
+
+    test('endless songs cannot be exported', () {
+      e.setSong(const [Section(bars: 0, bpmStart: 120)]);
+      expect(() => e.exportWav('/tmp/never.wav'), throwsA(isA<EngineException>()));
+    });
+
+    test('role settings are accepted, invalid sound ids rejected', () {
+      e.setRole(SoundRole.beat, const RoleSettings(soundId: 1, semitones: 7, decayMs: 40));
+      expect(() => e.setRole(SoundRole.beat, const RoleSettings(soundId: 99)),
+          throwsA(isA<EngineException>()));
+    });
+
+    test('start/stop and position', () {
+      e.setSong(const [Section(bars: 0, bpmStart: 120)]);
+      expect(e.isRunning, isFalse);
+      e.start();
+      expect(e.isRunning, isTrue);
+      e.stop();
+      expect(e.isRunning, isFalse);
+      expect(e.position().finished, isFalse);
+    });
+  }, skip: skip);
+}

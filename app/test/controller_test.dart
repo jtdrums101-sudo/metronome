@@ -1,0 +1,103 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metronome_app/engine/fake_engine.dart';
+import 'package:metronome_app/engine/models.dart';
+import 'package:metronome_app/state/meter.dart';
+import 'package:metronome_app/state/metronome_controller.dart';
+
+void main() {
+  late FakeEngine engine;
+  late MetronomeController c;
+
+  setUp(() {
+    engine = FakeEngine();
+    c = MetronomeController(engine);
+  });
+  tearDown(() => c.dispose());
+
+  test('pushes default roles and an endless 4/4 song to the engine on creation', () {
+    expect(engine.roles.length, SoundRole.values.length);
+    expect(engine.song.single.bars, 0);
+    expect(engine.song.single.bpmStart, 120);
+    expect(engine.song.single.countInBars, 0);
+  });
+
+  test('bpm is clamped and forwarded', () {
+    c.setBpm(5);
+    expect(c.bpm, minBpm);
+    c.setBpm(999);
+    expect(c.bpm, maxBpm);
+    c.setBpm(90);
+    expect(engine.song.single.bpmStart, 90);
+    c.nudgeBpm(-1);
+    expect(c.bpm, 89);
+  });
+
+  test('tap tempo averages intervals and resets after a pause', () {
+    final t0 = DateTime(2026, 1, 1, 12);
+    for (var i = 0; i < 5; i++) {
+      c.tapTempo(t0.add(Duration(milliseconds: 500 * i)));
+    }
+    expect(c.bpm, 120);
+    // 3 s pause: starts over, a single tap must not change the tempo
+    c.tapTempo(t0.add(const Duration(seconds: 10)));
+    expect(c.bpm, 120);
+    c.tapTempo(t0.add(const Duration(seconds: 10, milliseconds: 1000)));
+    expect(c.bpm, 60);
+  });
+
+  test('odd meters get a default grouping, other meters none', () {
+    c.setSignature(7, 8);
+    expect(c.groups, [2, 2, 3]);
+    expect(engine.song.single.groups, [2, 2, 3]);
+    c.setSignature(4, 4);
+    expect(c.groups, isEmpty);
+    c.setSignature(6, 8);
+    expect(c.groups, [3, 3]);
+  });
+
+  test('every grouping option adds up to its numerator', () {
+    for (var n = 1; n <= 16; n++) {
+      for (final d in allowedDenominators) {
+        for (final g in groupingOptions(n, d)) {
+          expect(g.fold<int>(0, (a, b) => a + b), n, reason: '$n/$d $g');
+          expect(g.length, lessThanOrEqualTo(8));
+        }
+      }
+    }
+  });
+
+  test('count-in only appears in the song when enabled', () {
+    c.setCountInBars(2);
+    expect(engine.song.single.countInBars, 0);
+    c.setCountInEnabled(true);
+    expect(engine.song.single.countInBars, 2);
+    c.setCountInEnabled(false);
+    expect(engine.song.single.countInBars, 0);
+  });
+
+  test('play/stop drive the engine and reset the position', () {
+    c.togglePlay();
+    expect(c.playing, isTrue);
+    expect(engine.running, isTrue);
+    c.togglePlay();
+    expect(c.playing, isFalse);
+    expect(engine.running, isFalse);
+    expect(c.position.beat, 0);
+  });
+
+  test('role updates and previews reach the engine', () {
+    const s = RoleSettings(soundId: 2, semitones: 5, decayMs: 80, gain: 0.7);
+    c.updateRole(SoundRole.beat, s);
+    expect(engine.roles[SoundRole.beat], s);
+    expect(c.role(SoundRole.beat), s);
+    c.previewRole(SoundRole.countInAccent);
+    expect(engine.previews, [SoundRole.countInAccent]);
+  });
+
+  test('tempo changes while playing reach the engine without restarting', () {
+    c.play();
+    c.setBpm(150);
+    expect(engine.song.single.bpmStart, 150);
+    expect(engine.startCount, 1);
+  });
+}

@@ -1,0 +1,103 @@
+/* Metronome core - public C API (consumed from Dart via FFI).
+ *
+ * The same engine renders both live audio and exported files, so an
+ * exported WAV is identical to what you hear on screen.
+ * Timing is counted in output samples, never in wall-clock time.
+ */
+#ifndef METRONOME_H
+#define METRONOME_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#if defined(_WIN32)
+#define METRO_API __declspec(dllexport)
+#else
+#define METRO_API __attribute__((visibility("default")))
+#endif
+
+/* Each role has its own sound, pitch, decay and gain. */
+enum {
+  METRO_ROLE_ACCENT = 0,       /* first beat of a bar (and group starts, quieter) */
+  METRO_ROLE_BEAT = 1,         /* ordinary beat */
+  METRO_ROLE_SUB = 2,          /* subdivision ticks */
+  METRO_ROLE_COUNTIN_ACCENT = 3,
+  METRO_ROLE_COUNTIN_BEAT = 4,
+  METRO_ROLE_COUNT = 5
+};
+
+#define METRO_MAX_GROUPS 8
+
+/* One section of a song. bpm is per denominator-note (6/8 @120 = 120 eighths/min). */
+typedef struct {
+  int32_t bars;         /* 0 = repeat forever (last section only) */
+  double bpmStart;
+  double bpmEnd;        /* == bpmStart for constant tempo; otherwise linear ramp per beat */
+  int32_t num;          /* time signature numerator, 1..32 */
+  int32_t den;          /* time signature denominator: 1,2,4,8,16 */
+  int32_t subdiv;       /* ticks per beat, 1..8 (1 = none) */
+  int32_t countInBars;  /* count-in bars played before this section (0 = none) */
+  int32_t groupCount;   /* odd-meter grouping, e.g. 7/8 = {2,2,3}; 0 or 1 = none */
+  int32_t groups[METRO_MAX_GROUPS];
+} MetroSection;
+
+typedef struct {
+  int32_t section;
+  int32_t bar;          /* 0-based within the current phase (count-in or main) */
+  int32_t beat;         /* 0-based */
+  int32_t countIn;      /* 1 while in a count-in */
+  int32_t finished;     /* 1 when the song has ended */
+  double bpm;
+} MetroPosition;
+
+typedef struct MetroEngine MetroEngine;
+
+METRO_API const char* metro_version(void);
+
+METRO_API MetroEngine* metro_create(int32_t sampleRate);
+METRO_API void metro_destroy(MetroEngine* e);
+
+/* Built-in placeholder sounds (procedurally generated). */
+METRO_API int32_t metro_sound_count(MetroEngine* e);
+METRO_API const char* metro_sound_name(MetroEngine* e, int32_t id);
+
+/* Load a mono float PCM sample. Returns the new sound id, or -1. */
+METRO_API int32_t metro_load_sound(MetroEngine* e, const float* data, int32_t frames,
+                                   int32_t srcRate, const char* name);
+
+/* pitch in semitones (-24..24), decayMs = time to -60 dB (0 = natural), gain 0..2 */
+METRO_API int32_t metro_set_role(MetroEngine* e, int32_t role, int32_t soundId,
+                                 float semitones, float decayMs, float gain);
+
+METRO_API int32_t metro_set_song(MetroEngine* e, const MetroSection* sections,
+                                 int32_t count, int32_t loop);
+
+/* Play one hit of a role's sound right now (for sound-settings previews). */
+METRO_API void metro_preview(MetroEngine* e, int32_t role);
+
+METRO_API void metro_start(MetroEngine* e);
+METRO_API void metro_stop(MetroEngine* e);
+METRO_API int32_t metro_is_running(MetroEngine* e);
+
+/* Audio callback: writes `frames` interleaved stereo float frames. */
+METRO_API void metro_render(MetroEngine* e, float* out, int32_t frames);
+METRO_API void metro_get_position(MetroEngine* e, MetroPosition* out);
+
+/* Offline export. bits: 16, 24 or 32 (float). Returns 0 on success.
+ * -1 empty song, -2 infinite section, -3 too long, -4 write error, -5 bad bits. */
+METRO_API int32_t metro_export_wav(MetroEngine* e, const char* path, int32_t bits,
+                                   int64_t* outFrames);
+
+/* Live output device. The engine's sample rate is used for the device. */
+typedef struct MetroAudio MetroAudio;
+METRO_API MetroAudio* metro_audio_open(MetroEngine* e, int32_t sampleRate); /* NULL on failure */
+METRO_API void metro_audio_close(MetroAudio* a);
+METRO_API int32_t metro_audio_latency_ms(MetroAudio* a);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

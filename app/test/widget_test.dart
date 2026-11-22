@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metronome_app/app.dart';
+import 'package:metronome_app/engine/fake_engine.dart';
+import 'package:metronome_app/engine/models.dart';
+
+Future<FakeEngine> pumpApp(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(900, 1800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  final engine = FakeEngine();
+  await tester.pumpWidget(MetronomeApp(engine: engine));
+  return engine;
+}
+
+void main() {
+  testWidgets('shows tempo and starts/stops the engine', (tester) async {
+    final engine = await pumpApp(tester);
+    expect(find.byKey(const Key('bpm-value')), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('play-button')));
+    await tester.pump();
+    expect(engine.running, isTrue);
+    expect(find.text('Stop'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('play-button')));
+    await tester.pump();
+    expect(engine.running, isFalse);
+    expect(find.text('Start'), findsOneWidget);
+  });
+
+  testWidgets('time signature presets and grouping chips update the engine',
+      (tester) async {
+    final engine = await pumpApp(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, '7/8'));
+    await tester.pump();
+    expect(find.text('7/8'), findsWidgets);
+    expect(engine.song.single.num, 7);
+    expect(engine.song.single.den, 8);
+    expect(find.text('2 + 2 + 3'), findsOneWidget);
+
+    await tester.tap(find.text('3 + 2 + 2'));
+    await tester.pump();
+    expect(engine.song.single.groups, [3, 2, 2]);
+  });
+
+  testWidgets('count-in switch enables the count-in bars', (tester) async {
+    final engine = await pumpApp(tester);
+    expect(engine.song.single.countInBars, 0);
+    await tester.tap(find.byKey(const Key('count-in-switch')));
+    await tester.pump();
+    expect(engine.song.single.countInBars, 1);
+  });
+
+  testWidgets('tapping the + button raises the tempo', (tester) async {
+    final engine = await pumpApp(tester);
+    final plus = find.byTooltip('Faster');
+    final g = await tester.startGesture(tester.getCenter(plus));
+    await g.up();
+    await tester.pump();
+    expect(engine.song.single.bpmStart, 121);
+  });
+
+  testWidgets('no layout overflow on a small phone (360x640), every tab and a 12/8 meter',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MetronomeApp(engine: FakeEngine()));
+    await tester.tap(find.widgetWithText(ChoiceChip, '12/8'));
+    await tester.pump();
+    for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sounds tab previews a role and edits its pitch', (tester) async {
+    final engine = await pumpApp(tester);
+    await tester.tap(find.text('Sounds'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preview-accent')));
+    expect(engine.previews, [SoundRole.accent]);
+
+    expect(find.text('Count-in accent'), findsOneWidget);
+    expect(find.text('+4 st'), findsOneWidget);
+  });
+}

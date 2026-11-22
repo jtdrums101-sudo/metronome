@@ -1,0 +1,230 @@
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:ffi/ffi.dart';
+
+import 'metro_engine.dart';
+import 'models.dart';
+
+// Layouts must match core/include/metronome.h (dart:ffi applies the same ABI
+// padding rules as the C compiler).
+final class _NSection extends Struct {
+  @Int32()
+  external int bars;
+  @Double()
+  external double bpmStart;
+  @Double()
+  external double bpmEnd;
+  @Int32()
+  external int num;
+  @Int32()
+  external int den;
+  @Int32()
+  external int subdiv;
+  @Int32()
+  external int countInBars;
+  @Int32()
+  external int groupCount;
+  @Array(8)
+  external Array<Int32> groups;
+}
+
+final class _NPosition extends Struct {
+  @Int32()
+  external int section;
+  @Int32()
+  external int bar;
+  @Int32()
+  external int beat;
+  @Int32()
+  external int countIn;
+  @Int32()
+  external int finished;
+  @Double()
+  external double bpm;
+}
+
+const _maxGroups = 8;
+
+DynamicLibrary _openLibrary(String? explicit) {
+  final path = explicit ?? Platform.environment['METRO_CORE_LIB'];
+  if (path != null && path.isNotEmpty) return DynamicLibrary.open(path);
+  if (Platform.isAndroid) return DynamicLibrary.open('libmetronome_core.so');
+  if (Platform.isWindows) return DynamicLibrary.open('metronome_core.dll');
+  if (Platform.isMacOS) return DynamicLibrary.open('libmetronome_core.dylib');
+  return DynamicLibrary.open('libmetronome_core.so');
+}
+
+/// Real engine: calls the C++ core through dart:ffi.
+class FfiEngine implements MetroEngine {
+  FfiEngine({
+    this.sampleRate = 48000,
+    bool openAudio = true,
+    String? libraryPath,
+  }) : _lib = _openLibrary(libraryPath) {
+    _engine = _create(sampleRate);
+    if (_engine == nullptr) throw EngineException('metro_create failed');
+    final count = _soundCount(_engine);
+    _soundNames = [
+      for (var i = 0; i < count; i++) _soundName(_engine, i).toDartString(),
+    ];
+    _pos = calloc<_NPosition>();
+    if (openAudio) {
+      _audio = _audioOpen(_engine, sampleRate);
+      if (_audio == nullptr) {
+        dispose();
+        throw EngineException('Could not open the audio output device');
+      }
+    }
+  }
+
+  final int sampleRate;
+  final DynamicLibrary _lib;
+  late final Pointer<Void> _engine;
+  Pointer<Void> _audio = nullptr;
+  late final Pointer<_NPosition> _pos;
+  late final List<String> _soundNames;
+  bool _disposed = false;
+
+  late final _create = _lib.lookupFunction<Pointer<Void> Function(Int32),
+      Pointer<Void> Function(int)>('metro_create');
+  late final _destroy = _lib.lookupFunction<Void Function(Pointer<Void>),
+      void Function(Pointer<Void>)>('metro_destroy');
+  late final _soundCount = _lib.lookupFunction<Int32 Function(Pointer<Void>),
+      int Function(Pointer<Void>)>('metro_sound_count');
+  late final _soundName = _lib.lookupFunction<
+      Pointer<Utf8> Function(Pointer<Void>, Int32),
+      Pointer<Utf8> Function(Pointer<Void>, int)>('metro_sound_name');
+  late final _setRole = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Int32, Int32, Float, Float, Float),
+      int Function(Pointer<Void>, int, int, double, double, double)>(
+    'metro_set_role',
+  );
+  late final _setSong = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<_NSection>, Int32, Int32),
+      int Function(Pointer<Void>, Pointer<_NSection>, int, int)>(
+    'metro_set_song',
+  );
+  late final _preview = _lib.lookupFunction<Void Function(Pointer<Void>, Int32),
+      void Function(Pointer<Void>, int)>('metro_preview');
+  late final _start = _lib.lookupFunction<Void Function(Pointer<Void>),
+      void Function(Pointer<Void>)>('metro_start');
+  late final _stop = _lib.lookupFunction<Void Function(Pointer<Void>),
+      void Function(Pointer<Void>)>('metro_stop');
+  late final _isRunning = _lib.lookupFunction<Int32 Function(Pointer<Void>),
+      int Function(Pointer<Void>)>('metro_is_running');
+  late final _getPosition = _lib.lookupFunction<
+      Void Function(Pointer<Void>, Pointer<_NPosition>),
+      void Function(Pointer<Void>, Pointer<_NPosition>)>('metro_get_position');
+  late final _export = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Pointer<Int64>),
+      int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Int64>)>(
+    'metro_export_wav',
+  );
+  late final _audioOpen = _lib.lookupFunction<
+      Pointer<Void> Function(Pointer<Void>, Int32),
+      Pointer<Void> Function(Pointer<Void>, int)>('metro_audio_open');
+  late final _audioClose = _lib.lookupFunction<Void Function(Pointer<Void>),
+      void Function(Pointer<Void>)>('metro_audio_close');
+  late final _audioLatency = _lib.lookupFunction<Int32 Function(Pointer<Void>),
+      int Function(Pointer<Void>)>('metro_audio_latency_ms');
+
+  @override
+  List<String> get soundNames => _soundNames;
+
+  @override
+  void setRole(SoundRole role, RoleSettings s) {
+    final rc = _setRole(
+        _engine, role.index, s.soundId, s.semitones, s.decayMs, s.gain);
+    if (rc != 0) throw EngineException('metro_set_role failed ($rc)');
+  }
+
+  @override
+  void setSong(List<Section> sections, {bool loop = false}) {
+    if (sections.isEmpty) throw EngineException('A song needs at least one section');
+    final arr = calloc<_NSection>(sections.length);
+    try {
+      for (var i = 0; i < sections.length; i++) {
+        final s = sections[i];
+        final n = arr[i];
+        n.bars = s.bars;
+        n.bpmStart = s.bpmStart;
+        n.bpmEnd = s.bpmEnd;
+        n.num = s.num;
+        n.den = s.den;
+        n.subdiv = s.subdiv;
+        n.countInBars = s.countInBars;
+        final g = s.groups.length > _maxGroups ? const <int>[] : s.groups;
+        n.groupCount = g.length;
+        for (var k = 0; k < g.length; k++) {
+          n.groups[k] = g[k];
+        }
+      }
+      final rc = _setSong(_engine, arr, sections.length, loop ? 1 : 0);
+      if (rc != 0) throw EngineException('metro_set_song failed ($rc)');
+    } finally {
+      calloc.free(arr);
+    }
+  }
+
+  @override
+  void start() => _start(_engine);
+
+  @override
+  void stop() => _stop(_engine);
+
+  @override
+  bool get isRunning => _isRunning(_engine) != 0;
+
+  @override
+  void preview(SoundRole role) => _preview(_engine, role.index);
+
+  @override
+  Position position() {
+    _getPosition(_engine, _pos);
+    final p = _pos.ref;
+    return Position(
+      section: p.section,
+      bar: p.bar,
+      beat: p.beat,
+      countIn: p.countIn != 0,
+      finished: p.finished != 0,
+      bpm: p.bpm,
+    );
+  }
+
+  @override
+  int exportWav(String path, {int bits = 16}) {
+    final cPath = path.toNativeUtf8();
+    final frames = calloc<Int64>();
+    try {
+      final rc = _export(_engine, cPath, bits, frames);
+      if (rc != 0) {
+        throw EngineException(switch (rc) {
+          -1 => 'The song is empty',
+          -2 => 'Endless songs cannot be exported - set a number of bars',
+          -3 => 'The song is too long to export',
+          -4 => 'Could not write the file',
+          -5 => 'Unsupported bit depth',
+          _ => 'Export failed ($rc)',
+        });
+      }
+      return frames.value;
+    } finally {
+      calloc.free(cPath);
+      calloc.free(frames);
+    }
+  }
+
+  @override
+  int get latencyMs => _audio == nullptr ? 0 : _audioLatency(_audio);
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    if (_audio != nullptr) _audioClose(_audio); // stops the callback first
+    if (_engine != nullptr) _destroy(_engine);
+    calloc.free(_pos);
+  }
+}

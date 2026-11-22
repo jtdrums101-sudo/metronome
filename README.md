@@ -1,0 +1,54 @@
+# Metronome
+
+Flutter UI (Android + Windows) on a shared C++ audio core.
+
+    core/   C++17 engine (timing, mixing, WAV export, miniaudio output)
+    app/    Flutter app: engine/ (FFI + interface), state/, ui/
+
+## Status
+Working and tested:
+- Core: sample-counted scheduler, any time signature incl. odd-meter grouping,
+  subdivisions, per-section count-ins, tempo ramps, per-role sound/pitch/decay/
+  volume, looping, live output, WAV export (16/24/32-bit) from the same renderer.
+- App: tempo (slider, ±, hold-to-repeat, type-in, tap tempo), time signature
+  with presets and accent grouping, subdivision, count-in, beat indicator,
+  Sounds tab (sound/pitch/decay/volume per role, preview, reset).
+
+Not built yet: songs/sections editor, playlists + on-device storage, real sample
+library (current sounds are generated placeholders), export UI, background
+playback service on Android, ads.
+
+## Tests (macOS)
+    cd core && ./build.sh                 # 116 engine checks, builds libmetronome_core.dylib
+    cd ../app && flutter test             # 21 tests, incl. real-engine FFI tests
+    ./core/out/play_demo                  # live audio smoke test (3 bars)
+
+## Run on the Windows test PC
+Prerequisites: Flutter SDK, Visual Studio 2022 with the "Desktop development
+with C++" workload (includes CMake). Copy this whole folder (core/ and app/), then:
+
+    cd app
+    flutter run -d windows
+
+`app/windows/CMakeLists.txt` builds `core/` into metronome_core.dll next to the exe.
+
+## Run on Android
+Needs Android Studio / SDK + NDK and a phone with USB debugging:
+
+    cd app
+    flutter run -d <device>
+
+`app/android/app/build.gradle.kts` builds `core/` via CMake (version 3.22.1, install
+it through the SDK Manager). Check that the click stays tight with the screen off
+once background playback is added.
+
+## Known limits
+- Windows/Android native builds are wired up but NOT yet built or run by me
+  (developed on macOS without Android SDK or Windows).
+- Setters and the audio callback share a mutex (microsecond sections); make lock-free later.
+- Decay can shorten a recorded sample but not lengthen it past its natural tail.
+- Position display leads audible output by about one audio buffer.
+- `package:flutter/material.dart` is flagged deprecated in Flutter 3.50 (info
+  only, still works); migrate to `material_ui` later.
+- Packages named com.example.metronome_app are placeholders; set a real
+  application id before publishing.

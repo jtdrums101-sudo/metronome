@@ -1,0 +1,328 @@
+#include "engine.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <mutex>
+
+namespace metro {
+
+MetroSection sanitize(MetroSection s) {
+  s.bars = std::max(0, s.bars);
+  s.bpmStart = std::clamp(s.bpmStart, 10.0, 400.0);
+  s.bpmEnd = std::clamp(s.bpmEnd, 10.0, 400.0);
+  s.num = std::clamp(s.num, 1, 32);
+  if (s.den != 1 && s.den != 2 && s.den != 4 && s.den != 8 && s.den != 16) s.den = 4;
+  s.subdiv = std::clamp(s.subdiv, 1, 8);
+  s.countInBars = std::clamp(s.countInBars, 0, 16);
+  s.groupCount = std::clamp(s.groupCount, 0, METRO_MAX_GROUPS);
+  int sum = 0;
+  for (int i = 0; i < s.groupCount; ++i) {
+    s.groups[i] = std::max(1, s.groups[i]);
+    sum += s.groups[i];
+  }
+  if (sum != s.num) s.groupCount = 0;  // grouping must add up to the numerator
+  return s;
+}
+
+Player::Player(Config cfg, int sampleRate) : cfg_(std::move(cfg)), sr_(sampleRate) {
+  voices_.reserve(64);
+}
+
+void Player::start() {
+  c_ = Cursor{};
+  framesDone_ = 0;
+  endFrame_ = 0;
+  voices_.clear();
+  log_.clear();
+  pos_ = MetroPosition{};
+  if (cfg_.song.empty()) {
+    running_ = false;
+    return;
+  }
+  c_.countIn = cfg_.song[0].countInBars > 0;
+  running_ = true;
+}
+
+void Player::stop() {
+  running_ = false;
+  voices_.clear();
+}
+
+double Player::currentBpm(const MetroSection& s) const {
+  if (c_.countIn || s.bars == 0 || s.bpmEnd == s.bpmStart) return s.bpmStart;
+  double total = double(s.bars) * s.num;
+  return s.bpmStart + (s.bpmEnd - s.bpmStart) * (double(c_.mainBeat) / total);
+}
+
+bool Player::isGroupStart(const MetroSection& s, int beat) {
+  if (s.groupCount < 2) return false;
+  int acc = 0;
+  for (int i = 0; i < s.groupCount; ++i) {
+    if (acc == beat) return true;
+    acc += s.groups[i];
+  }
+  return false;
+}
+
+void Player::trigger(int role, float gain, int delay) {
+  const RoleCfg& r = cfg_.roles[role];
+  if (r.soundId < 0 || r.soundId >= int(cfg_.sounds.size())) return;
+  Voice v;
+  v.s = cfg_.sounds[r.soundId];
+  v.step = std::pow(2.0, r.semitones / 12.0) * v.s->rate / double(sr_);
+  v.gain = r.gain * gain * cfg_.masterGain;
+  v.envMul = r.decayMs > 0
+                 ? float(std::exp(-std::log(1000.0) / (r.decayMs * 0.001 * sr_)))
+                 : 1.0f;
+  v.delay = delay;
+  if (voices_.size() >= 64) voices_.erase(voices_.begin());
+  voices_.push_back(std::move(v));
+}
+
+void Player::nextSection() {
+  c_.bar = c_.beat = c_.sub = 0;
+  c_.mainBeat = 0;
+  c_.sec++;
+  if (c_.sec >= int(cfg_.song.size())) {
+    if (cfg_.loop) {
+      c_.sec = 0;
+      c_.firstPass = false;
+    } else {
+      c_.done = true;
+      endFrame_ = std::llround(c_.nextTime);
+      return;
+    }
+  }
+  // When looping, the very first count-in is not repeated.
+  c_.countIn = cfg_.song[c_.sec].countInBars > 0 && !(c_.sec == 0 && !c_.firstPass);
+}
+
+void Player::emitNext(int64_t blockStart) {
+  if (c_.sec >= int(cfg_.song.size())) c_.sec = int(cfg_.song.size()) - 1;
+  const MetroSection S = cfg_.song[c_.sec];
+  const bool ci = c_.countIn;
+  const int subdiv = ci ? 1 : std::max(1, S.subdiv);
+  const double bpm = currentBpm(S);
+  const double beatFrames = 60.0 / bpm * sr_;
+
+  int role;
+  float g = 1.0f;
+  if (c_.sub > 0) {
+    role = METRO_ROLE_SUB;
+  } else if (c_.beat == 0) {
+    role = ci ? METRO_ROLE_COUNTIN_ACCENT : METRO_ROLE_ACCENT;
+  } else if (!ci && isGroupStart(S, c_.beat)) {
+    role = METRO_ROLE_ACCENT;
+    g = 0.7f;  // secondary accent at the start of an odd-meter group
+  } else {
+    role = ci ? METRO_ROLE_COUNTIN_BEAT : METRO_ROLE_BEAT;
+  }
+
+  int64_t frame = std::max<int64_t>(std::llround(c_.nextTime), blockStart);
+  trigger(role, g, int(frame - blockStart));
+
+  pos_.section = c_.sec;
+  pos_.bar = c_.bar;
+  pos_.beat = c_.beat;
+  pos_.countIn = ci ? 1 : 0;
+  pos_.bpm = bpm;
+  if (logOn_) log_.push_back({frame, role, g, pos_});
+
+  // advance the cursor
+  c_.nextTime += beatFrames / subdiv;
+  if (++c_.sub < subdiv) return;
+  c_.sub = 0;
+  if (!ci) c_.mainBeat++;
+  if (++c_.beat < S.num) return;
+  c_.beat = 0;
+  c_.bar++;
+  if (ci) {
+    if (c_.bar >= S.countInBars) {
+      c_.countIn = false;
+      c_.bar = 0;
+      c_.mainBeat = 0;
+    }
+    return;
+  }
+  if (S.bars > 0 && c_.bar >= S.bars) nextSection();
+}
+
+void Player::render(float* out, int frames) {
+  std::memset(out, 0, sizeof(float) * 2 * size_t(frames));
+  if (!running_ && voices_.empty()) return;
+
+  const int64_t blockEnd = framesDone_ + frames;
+  if (running_)
+    while (!c_.done && std::llround(c_.nextTime) < blockEnd) emitNext(framesDone_);
+
+  for (Voice& v : voices_) {
+    const std::vector<float>& d = v.s->data;
+    const size_t n = d.size();
+    int i = v.delay;
+    v.delay = 0;
+    for (; i < frames; ++i) {
+      size_t k = size_t(v.pos);
+      if (k + 1 >= n) { v.alive = false; break; }
+      float fr = float(v.pos - double(k));
+      float s = d[k] * (1.0f - fr) + d[k + 1] * fr;
+      float a = s * v.gain * v.env;
+      out[2 * i] += a;
+      out[2 * i + 1] += a;
+      v.pos += v.step;
+      v.env *= v.envMul;
+      if (v.env < 0.001f) { v.alive = false; break; }
+    }
+  }
+  voices_.erase(std::remove_if(voices_.begin(), voices_.end(),
+                               [](const Voice& v) { return !v.alive; }),
+                voices_.end());
+  framesDone_ = blockEnd;
+}
+
+}  // namespace metro
+
+// ---------------------------------------------------------------- C API
+
+using namespace metro;
+
+struct MetroEngine {
+  std::mutex m;  // setters hold it for microseconds; see README "known limits"
+  Player p;
+  int sr;
+  MetroEngine(Config c, int rate) : p(std::move(c), rate), sr(rate) {}
+};
+
+static Config defaultConfig(int sr) {
+  Config c;
+  c.sounds = makeBuiltinSounds(sr);
+  // ids: 0 woodblock, 1 click, 2 beep, 3 cowbell, 4 hi-hat
+  c.roles[METRO_ROLE_ACCENT] = {0, 4.0f, 0, 1.0f};
+  c.roles[METRO_ROLE_BEAT] = {0, 0.0f, 0, 0.9f};
+  c.roles[METRO_ROLE_SUB] = {0, -3.0f, 0, 0.5f};
+  c.roles[METRO_ROLE_COUNTIN_ACCENT] = {3, 0.0f, 0, 1.0f};
+  c.roles[METRO_ROLE_COUNTIN_BEAT] = {3, -2.0f, 0, 0.8f};
+  MetroSection s{};
+  s.bars = 0; s.bpmStart = s.bpmEnd = 120; s.num = 4; s.den = 4; s.subdiv = 1;
+  c.song.push_back(s);
+  return c;
+}
+
+extern "C" {
+
+const char* metro_version(void) { return "0.1.0"; }
+
+MetroEngine* metro_create(int32_t sampleRate) {
+  if (sampleRate < 8000 || sampleRate > 192000) return nullptr;
+  return new MetroEngine(defaultConfig(sampleRate), sampleRate);
+}
+
+void metro_destroy(MetroEngine* e) { delete e; }
+
+int32_t metro_sound_count(MetroEngine* e) {
+  std::lock_guard<std::mutex> l(e->m);
+  return int32_t(e->p.config().sounds.size());
+}
+
+const char* metro_sound_name(MetroEngine* e, int32_t id) {
+  std::lock_guard<std::mutex> l(e->m);
+  auto& s = e->p.config().sounds;
+  return (id >= 0 && id < int32_t(s.size())) ? s[id]->name.c_str() : "";
+}
+
+int32_t metro_load_sound(MetroEngine* e, const float* data, int32_t frames,
+                         int32_t srcRate, const char* name) {
+  if (!data || frames < 2 || srcRate < 8000) return -1;
+  auto s = std::make_shared<Sample>();
+  s->data.assign(data, data + frames);
+  s->rate = srcRate;
+  s->name = name ? name : "sound";
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.config().sounds.push_back(std::move(s));
+  return int32_t(e->p.config().sounds.size()) - 1;
+}
+
+int32_t metro_set_role(MetroEngine* e, int32_t role, int32_t soundId, float semitones,
+                       float decayMs, float gain) {
+  if (role < 0 || role >= METRO_ROLE_COUNT) return -1;
+  std::lock_guard<std::mutex> l(e->m);
+  if (soundId < 0 || soundId >= int32_t(e->p.config().sounds.size())) return -2;
+  e->p.config().roles[role] = {soundId, std::clamp(semitones, -24.0f, 24.0f),
+                               std::max(0.0f, decayMs), std::clamp(gain, 0.0f, 2.0f)};
+  return 0;
+}
+
+int32_t metro_set_song(MetroEngine* e, const MetroSection* sections, int32_t count,
+                       int32_t loop) {
+  if (!sections || count < 1 || count > 256) return -1;
+  std::vector<MetroSection> song;
+  for (int i = 0; i < count; ++i) {
+    MetroSection s = sanitize(sections[i]);
+    if (s.bars == 0 && i != count - 1) s.bars = 1;  // only the last may be endless
+    song.push_back(s);
+  }
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.config().song = std::move(song);
+  e->p.config().loop = loop != 0;
+  return 0;
+}
+
+void metro_preview(MetroEngine* e, int32_t role) {
+  if (role < 0 || role >= METRO_ROLE_COUNT) return;
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.preview(role);
+}
+
+void metro_start(MetroEngine* e) { std::lock_guard<std::mutex> l(e->m); e->p.start(); }
+void metro_stop(MetroEngine* e) { std::lock_guard<std::mutex> l(e->m); e->p.stop(); }
+int32_t metro_is_running(MetroEngine* e) {
+  std::lock_guard<std::mutex> l(e->m);
+  return e->p.running() && !e->p.finished();
+}
+
+void metro_render(MetroEngine* e, float* out, int32_t frames) {
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.render(out, frames);
+}
+
+void metro_get_position(MetroEngine* e, MetroPosition* out) {
+  std::lock_guard<std::mutex> l(e->m);
+  *out = e->p.position();
+  out->finished = e->p.running() && e->p.finished() ? 1 : 0;
+}
+
+int32_t metro_export_wav(MetroEngine* e, const char* path, int32_t bits,
+                         int64_t* outFrames) {
+  if (bits != 16 && bits != 24 && bits != 32) return -5;
+  Config cfg;
+  int sr;
+  {
+    std::lock_guard<std::mutex> l(e->m);
+    cfg = e->p.config();
+    sr = e->sr;
+  }
+  if (cfg.song.empty()) return -1;
+  for (auto& s : cfg.song) if (s.bars == 0) return -2;
+  cfg.loop = false;
+
+  Player q(cfg, sr);
+  q.start();
+  const int B = 4096;
+  std::vector<float> all, blk(size_t(B) * 2);
+  const size_t cap = size_t(sr) * 2 * 3600;  // 1 hour
+  while (!q.finished()) {
+    q.render(blk.data(), B);
+    all.insert(all.end(), blk.begin(), blk.end());
+    if (all.size() > cap) return -3;
+  }
+  // Length = exact musical end, or the end of the last audible ring-out if longer.
+  int64_t total = int64_t(all.size() / 2), lastAudible = 0;
+  for (int64_t i = total - 1; i >= 0; --i)
+    if (std::fabs(all[2 * i]) > 1e-5f) { lastAudible = i + 1; break; }
+  int64_t len = std::min(total, std::max(q.songEndFrame(), lastAudible));
+  if (!writeWav(path, all.data(), len, 2, sr, bits)) return -4;
+  if (outFrames) *outFrames = len;
+  return 0;
+}
+
+}  // extern "C"
