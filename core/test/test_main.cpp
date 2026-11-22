@@ -768,6 +768,23 @@ static void test_tuner_real_strings() {
   CHECK(bad == 0, "%d of %d real-string tones outside 0.5 cent", bad, total);
 }
 
+static void test_tuner_bass_range() {
+  std::printf("tuner: the bass range (down to a 5-string bass B0), noisy and stiff, +-1 cent\n");
+  int bad = 0, total = 0;
+  for (double f0 : {30.87, 32.70, 34.65, 36.71, 38.89, 41.20, 43.65, 46.25, 49.00}) {
+    for (double c : {-47.0, -20.0, -3.0, 0.0, 6.0, 21.0, 47.0}) {
+      Pluck p;
+      p.f0 = f0; p.cents = c; p.inharm = 0.00018; p.noise = 0.056; p.seed = unsigned(total * 17 + 1138);
+      auto x = pluck(p, 16384);
+      PitchResult r = hear(x, 48000, 16384);
+      ++total;
+      const double err = r.valid ? std::fabs(centsBetween(r.frequency, f0 * std::pow(2.0, c / 1200.0))) : 9999;
+      if (err > 1.0) { ++bad; std::printf("  %.2f Hz %+.1f c: %.2f cent off (%.2f Hz)\n", f0, c, err, r.frequency); }
+    }
+  }
+  CHECK(bad == 0, "%d of %d bass tones outside 1 cent", bad, total);
+}
+
 static void test_tuner_missing_fundamental() {
   std::printf("tuner: weak or missing fundamental still gives the right note, not the octave\n");
   int bad = 0;
@@ -857,6 +874,7 @@ int main() {
   test_jump();
   test_tuner_accuracy();
   test_tuner_real_strings();
+  test_tuner_bass_range();
   test_tuner_missing_fundamental();
   test_tuner_rejects_non_tones();
   test_tuner_follows_the_note();

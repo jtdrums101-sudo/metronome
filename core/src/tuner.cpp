@@ -237,9 +237,12 @@ PitchResult Tuner::analyze() {
     PitchResult l = det_.detect(block_.data(), longN, 40.0, 1100.0);
     if (l.valid || !r.valid) r = l;
   }
-  if ((!r.valid || r.frequency < 50.0) && grab(hugeN)) {
+  // Below about 65 Hz only a few periods fit in the medium block, and a noisy low note
+  // can then give a plausible but wrong answer: check it against the longest block, and
+  // take that one when it is at least as clear.
+  if ((!r.valid || r.frequency < 65.0 || r.clarity < 0.9) && r.frequency < 85.0 && grab(hugeN)) {
     PitchResult l = det_.detect(block_.data(), hugeN, 25.0, 1100.0);
-    if (l.valid || !r.valid) r = l;
+    if (l.valid && (!r.valid || l.clarity >= r.clarity - 0.02)) r = l;
   }
   return r;
 }

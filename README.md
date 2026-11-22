@@ -94,7 +94,7 @@ Not built yet: ads, song analyzer (idea parked: BPM / beat / section
 detection for imported songs).
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # about 255 engine checks, builds libmetronome_core.dylib
+    cd core && ./build.sh                 # about 256 engine checks, builds libmetronome_core.dylib
     cd ../app && flutter test             # about 290 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
