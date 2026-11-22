@@ -69,6 +69,14 @@ void main() {
     expect(c.groups, isEmpty);
   });
 
+  test('8/8 is among the suggested signatures, next to 7/8 and 12/8', () {
+    expect(meterPresets, contains((8, 8)));
+    expect(meterPresets.toSet().length, meterPresets.length, reason: 'no duplicates');
+    final i = meterPresets.indexOf((8, 8));
+    expect(meterPresets[i - 1], (7, 8));
+    expect(meterPresets[i + 1], (12, 8));
+  });
+
   test('every grouping option adds up to its numerator', () {
     for (var n = 1; n <= 16; n++) {
       for (final d in allowedDenominators) {

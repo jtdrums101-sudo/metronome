@@ -53,6 +53,14 @@ void main() {
     await tester.pump();
     expect(engine.song.single.groups, isEmpty);
 
+    // 8/8 is one of the suggested signatures
+    await tester.tap(find.widgetWithText(ChoiceChip, '8/8'));
+    await tester.pump();
+    expect(engine.song.single.num, 8);
+    expect(engine.song.single.den, 8);
+    expect(engine.song.single.groups, isEmpty);
+    expect(find.text('3 + 3 + 2'), findsOneWidget, reason: 'groupings are offered for 8/8 too');
+
     // 6/8 and 8/8 offer a grouping too, and also start straight
     await tester.tap(find.widgetWithText(ChoiceChip, '6/8'));
     await tester.pump();
