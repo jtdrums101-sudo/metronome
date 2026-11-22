@@ -241,12 +241,27 @@ class MetronomeController extends ChangeNotifier {
   }
 
   /// Plays a song section by section; the sound and voice settings still apply.
-  void playSong(Song song) {
+  /// [loop] overrides the song's own Repeat setting (a setlist plays each song once).
+  void playSong(Song song, {bool? loop}) {
     if (song.sections.isEmpty) return;
     if (_playing) engine.stop();
     _activeSong = song;
-    engine.setSong(song.toEngineSections(), loop: song.loop);
+    engine.setSong(song.toEngineSections(), loop: loop ?? song.loop);
     _begin();
+  }
+
+  /// Called when a song reaches its end by itself (not when you stop it).
+  /// It runs just before playback is stopped.
+  void Function(Song song)? onSongFinished;
+
+  bool _holdBackground = false;
+
+  /// While true the background service (Android) keeps running between songs,
+  /// so a pause in a setlist cannot let the app be put to sleep.
+  void holdBackground(bool hold) {
+    if (_holdBackground == hold) return;
+    _holdBackground = hold;
+    if (!hold && !_playing) unawaited(keeper.stop());
   }
 
   void _begin() {
@@ -262,7 +277,7 @@ class MetronomeController extends ChangeNotifier {
 
   void stop() {
     engine.stop();
-    if (_playing) unawaited(keeper.stop());
+    if (_playing && !_holdBackground) unawaited(keeper.stop());
     _playing = false;
     _activeSong = null;
     _poll?.cancel();
@@ -274,6 +289,8 @@ class MetronomeController extends ChangeNotifier {
 
   void _tick() {
     if (_playing && !engine.isRunning) {
+      final done = _activeSong;
+      if (done != null) onSongFinished?.call(done);
       stop(); // a song reached its end
       return;
     }

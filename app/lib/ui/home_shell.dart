@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../export/song_exporter.dart';
 import '../state/metronome_controller.dart';
+import '../state/playlist_runner.dart';
+import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
 import 'breakpoints.dart';
 import 'metronome_page.dart';
-import 'placeholder_page.dart';
+import 'playlists_page.dart';
 import 'songs_page.dart';
 import 'sounds_page.dart';
 
@@ -16,11 +18,15 @@ class HomeShell extends StatefulWidget {
     super.key,
     required this.controller,
     required this.songs,
+    required this.playlists,
+    required this.runner,
     required this.exporter,
   });
   final SongExporter exporter;
   final MetronomeController controller;
   final SongsController songs;
+  final PlaylistsController playlists;
+  final PlaylistRunner runner;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -34,11 +40,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = <Widget>[
       MetronomePage(controller: widget.controller),
       SongsPage(songs: widget.songs, metronome: widget.controller, exporter: widget.exporter),
-      const PlaceholderPage(
-        icon: Icons.playlist_play,
-        title: 'Playlists',
-        text: 'Order your songs into setlists and play them in sequence.',
-      ),
+      PlaylistsPage(playlists: widget.playlists, songs: widget.songs, runner: widget.runner),
       SoundsPage(controller: widget.controller),
     ];
     const destinations = [

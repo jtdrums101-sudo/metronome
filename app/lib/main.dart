@@ -7,6 +7,7 @@ import 'engine/ffi_engine.dart';
 import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
 import 'platform/playback_keeper.dart';
+import 'playlists/playlist_repository.dart';
 import 'songs/song_repository.dart';
 import 'theme/app_theme.dart';
 
@@ -48,6 +49,7 @@ Future<void> main() async {
           cues: cues,
           keeper: Platform.isAndroid ? AndroidPlaybackKeeper() : const NoopPlaybackKeeper(),
           songRepository: FileSongRepository(),
+          playlistRepository: FilePlaylistRepository(),
         )
       : StartupErrorApp(message: error ?? 'Unknown error'));
 }

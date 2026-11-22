@@ -53,12 +53,18 @@ Working and tested:
     Songs as list + editor in two panes.
 - Song sections are shown as coloured strips (list, editor, and per-song).
 
-Not built yet: playlists, ads, song analyzer (idea parked: BPM / beat / section
+- Playlists (setlists): songs in order (the same song can appear twice), play once
+  through with a pause of 0-60 s between songs, or wait for Next. Play from any song,
+  Previous / Next / Stop. Each song's own Repeat is ignored in a setlist. On Android the
+  background service is held across the pauses. Saved on the device like songs.
+  (`PlaylistRunner`, `app/lib/ui/playlists_page.dart`).
+
+Not built yet: ads, song analyzer (idea parked: BPM / beat / section
 detection for imported songs).
 
 ## Tests (macOS)
     cd core && ./build.sh                 # 224 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 193 tests, incl. real-engine FFI tests
+    cd ../app && flutter test             # about 230 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

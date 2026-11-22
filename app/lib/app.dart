@@ -7,8 +7,11 @@ import 'engine/sound_library.dart';
 import 'export/export_destination.dart';
 import 'export/song_exporter.dart';
 import 'platform/playback_keeper.dart';
+import 'playlists/playlist_repository.dart';
 import 'songs/song_repository.dart';
 import 'state/metronome_controller.dart';
+import 'state/playlist_runner.dart';
+import 'state/playlists_controller.dart';
 import 'state/songs_controller.dart';
 import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
@@ -22,6 +25,7 @@ class MetronomeApp extends StatefulWidget {
     this.cues = const CueLibrary([]),
     this.keeper = const NoopPlaybackKeeper(),
     this.songRepository,
+    this.playlistRepository,
     this.exportDestination = const FilePickerDestination(),
     this.exportTempDir,
   });
@@ -33,6 +37,9 @@ class MetronomeApp extends StatefulWidget {
 
   /// Where songs are stored; defaults to an in-memory store (tests).
   final SongRepository? songRepository;
+
+  /// Where playlists are stored; defaults to an in-memory store (tests).
+  final PlaylistRepository? playlistRepository;
 
   /// Where exported files are saved (the system save dialog by default).
   final ExportDestination exportDestination;
@@ -55,9 +62,16 @@ class _MetronomeAppState extends State<MetronomeApp> {
   );
   late final SongsController songs =
       SongsController(widget.songRepository ?? MemorySongRepository())..load();
+  late final PlaylistsController playlists =
+      PlaylistsController(songs, widget.playlistRepository ?? MemoryPlaylistRepository())..load();
+  late final PlaylistRunner runner =
+      PlaylistRunner(controller: controller, songs: songs, playlists: playlists);
 
   @override
   void dispose() {
+    runner.dispose();
+    playlists.flush();
+    playlists.dispose();
     songs.flush();
     songs.dispose();
     controller.dispose();
@@ -71,6 +85,11 @@ class _MetronomeAppState extends State<MetronomeApp> {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: ThemeMode.dark, // dark by default; a toggle can come later
-        home: HomeShell(controller: controller, songs: songs, exporter: exporter),
+        home: HomeShell(
+            controller: controller,
+            songs: songs,
+            playlists: playlists,
+            runner: runner,
+            exporter: exporter),
       );
 }
