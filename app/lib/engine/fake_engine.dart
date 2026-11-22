@@ -80,9 +80,24 @@ class FakeEngine implements MetroEngine {
 
   @override
   void start() {
+    startedAt = null;
+    jumpedTo = null;
     running = true;
     startCount++;
   }
+
+  /// Section the engine was started at / last asked to jump to (tests).
+  int? startedAt;
+  int? jumpedTo;
+
+  @override
+  void startAt(int section) {
+    start();
+    startedAt = section;
+  }
+
+  @override
+  void jumpTo(int section) => jumpedTo = section;
 
   @override
   void stop() => running = false;

@@ -72,6 +72,9 @@ class MetronomeController extends ChangeNotifier {
   bool get cuesAvailable => cues.available;
   bool get cuesEnabled => _cuesEnabled;
   Position get position => _pos;
+
+  /// The section a jump is waiting to start at the end of the current bar, or null.
+  int? get pendingSection => _pendingSection;
   RoleSettings role(SoundRole r) => _roles[r]!;
   RoleSettings defaultFor(SoundRole r) => _defaults[r]!;
 
@@ -235,6 +238,7 @@ class MetronomeController extends ChangeNotifier {
   /// Plays the live metronome (tempo, meter, count-in from the Metronome tab).
   void play() {
     _activeSong = null;
+    _pendingSection = null;
     if (_playing) engine.stop();
     _pushSong();
     _begin();
@@ -242,12 +246,44 @@ class MetronomeController extends ChangeNotifier {
 
   /// Plays a song section by section; the sound and voice settings still apply.
   /// [loop] overrides the song's own Repeat setting (a setlist plays each song once).
-  void playSong(Song song, {bool? loop}) {
+  ///
+  /// [fromSection] starts at that section instead of the top, always with at least
+  /// one bar of count-in (even if the section has none in a normal playthrough).
+  void playSong(Song song, {bool? loop, int? fromSection}) {
     if (song.sections.isEmpty) return;
     if (_playing) engine.stop();
     _activeSong = song;
+    _pendingSection = null;
     engine.setSong(song.toEngineSections(), loop: loop ?? song.loop);
-    _begin();
+    _begin(fromSection: fromSection?.clamp(0, song.sections.length - 1));
+  }
+
+  int? _pendingSection;
+
+  /// While a song plays: go to [section] when the current bar ends, with a count-in.
+  void jumpToSection(int section) {
+    final song = _activeSong;
+    if (!_playing || song == null || song.sections.isEmpty) return;
+    _pendingSection = section.clamp(0, song.sections.length - 1);
+    engine.jumpTo(_pendingSection!);
+    notifyListeners();
+  }
+
+  /// Next section (does nothing on the last one).
+  void nextSection() {
+    final song = _activeSong;
+    if (song == null) return;
+    final from = _pendingSection ?? _pos.section;
+    if (from < song.sections.length - 1) jumpToSection(from + 1);
+  }
+
+  /// Restart the current section, or go to the previous one if it only just began
+  /// (or a jump is already waiting).
+  void previousSection() {
+    if (_activeSong == null) return;
+    final base = _pendingSection ?? _pos.section;
+    final justBegan = _pendingSection != null || (_pos.bar == 0 && !_pos.countIn);
+    jumpToSection(justBegan && base > 0 ? base - 1 : base);
   }
 
   /// Called when a song reaches its end by itself (not when you stop it).
@@ -264,8 +300,12 @@ class MetronomeController extends ChangeNotifier {
     if (!hold && !_playing) unawaited(keeper.stop());
   }
 
-  void _begin() {
-    engine.start();
+  void _begin({int? fromSection}) {
+    if (fromSection != null) {
+      engine.startAt(fromSection);
+    } else {
+      engine.start();
+    }
     final label = _activeSong != null ? 'Playing ${_activeSong!.name}' : 'Metronome is running';
     unawaited(keeper.start(label: label));
     _playing = true;
@@ -280,6 +320,7 @@ class MetronomeController extends ChangeNotifier {
     if (_playing && !_holdBackground) unawaited(keeper.stop());
     _playing = false;
     _activeSong = null;
+    _pendingSection = null;
     _poll?.cancel();
     _poll = null;
     _pos = const Position();
@@ -295,6 +336,10 @@ class MetronomeController extends ChangeNotifier {
       return;
     }
     final p = engine.position();
+    // the jump has happened once the new section's count-in is audible
+    if (_pendingSection != null && p.countIn && p.section == _pendingSection) {
+      _pendingSection = null;
+    }
     if (p != _pos) {
       _pos = p;
       notifyListeners();

@@ -203,6 +203,8 @@ class _SongEditorPageState extends State<SongEditorPage> {
     final p = m.position;
     if (p.section >= song.sections.length) return '';
     final s = song.sections[p.section];
+    final jump = m.pendingSection;
+    if (jump != null) return 'Going to section ${jump + 1} at the end of the bar';
     if (p.countIn) return 'Count-in · bar ${p.bar + 1}/${s.countInBars}';
     return 'Section ${p.section + 1}/${song.sections.length} · bar ${p.bar + 1}/${s.bars} · beat ${p.beat + 1}';
   }
@@ -262,7 +264,22 @@ class _SongEditorPageState extends State<SongEditorPage> {
                       icon: Icon(playing ? Icons.stop : Icons.play_arrow),
                       label: Text(playing ? 'Stop' : 'Play song'),
                     ),
-                    const SizedBox(width: 16),
+                    if (playing) ...[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const Key('prev-section'),
+                        tooltip: 'Previous section',
+                        onPressed: m.previousSection,
+                        icon: const Icon(Icons.skip_previous),
+                      ),
+                      IconButton(
+                        key: const Key('next-section'),
+                        tooltip: 'Next section',
+                        onPressed: m.nextSection,
+                        icon: const Icon(Icons.skip_next),
+                      ),
+                    ],
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         playing ? _positionText(song) : '',
@@ -318,6 +335,8 @@ class _SongEditorPageState extends State<SongEditorPage> {
                       index: i,
                       section: song.sections[i],
                       active: i == activeSection,
+                      playing: playing,
+                      onPlay: () => playing ? m.jumpToSection(i) : m.playSong(song, fromSection: i),
                       expanded: open,
                       form: open
                           ? Column(
@@ -434,9 +453,11 @@ class _SectionRow extends StatelessWidget {
     required this.index,
     required this.section,
     required this.active,
+    required this.playing,
     required this.expanded,
     required this.form,
     required this.onTap,
+    required this.onPlay,
     required this.onDuplicate,
     required this.onDelete,
   });
@@ -444,9 +465,13 @@ class _SectionRow extends StatelessWidget {
   final int index;
   final SongSection section;
   final bool active;
+
+  /// A song is playing: the button jumps instead of starting.
+  final bool playing;
   final bool expanded;
   final Widget? form;
   final VoidCallback onTap;
+  final VoidCallback onPlay;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
 
@@ -509,6 +534,13 @@ class _SectionRow extends StatelessWidget {
                       ),
                     ),
                   ),
+                  IconButton(
+                    key: Key('play-section-$index'),
+                    tooltip: playing ? 'Jump here at the end of the bar' : 'Play from here (with count-in)',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onPlay,
+                    icon: Icon(playing ? Icons.skip_next : Icons.play_arrow),
+                  ),
                   PopupMenuButton<String>(
                     tooltip: 'Section options',
                     onSelected: (v) => v == 'dup' ? onDuplicate() : onDelete(),
@@ -517,10 +549,13 @@ class _SectionRow extends StatelessWidget {
                       PopupMenuItem(value: 'del', child: Text('Delete section')),
                     ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Icon(expanded ? Icons.expand_less : Icons.chevron_right, color: cs.outline),
-                  ),
+                  if (expanded)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(Icons.expand_less, color: cs.outline),
+                    )
+                  else
+                    const SizedBox(width: 4),
                 ],
               ),
             ),

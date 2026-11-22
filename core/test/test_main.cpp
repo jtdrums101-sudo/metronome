@@ -154,6 +154,48 @@ static void test_loop() {
   CHECK(L[8].frame == 8 * 22050, "no gap at loop point");
 }
 
+static void test_start_at_section() {
+  std::printf("starting at a section counts in\n");
+  Player p = makeLogged(baseConfig({sec(2, 120, 4, 4), sec(2, 60, 3, 4)}));
+  p.start(1);
+  runToEnd(p);
+  auto& L = p.log();
+  CHECK(L.size() == 3 + 6, "got %zu", L.size());  // one 3/4 count-in bar + two bars
+  CHECK(L[0].pos.section == 1 && L[0].pos.countIn == 1, "starts in section 2's count-in");
+  CHECK(L[0].role == METRO_ROLE_COUNTIN_ACCENT, "count-in accent");
+  CHECK(L[1].frame - L[0].frame == SR, "section tempo");
+  CHECK(L[3].pos.countIn == 0 && L[3].pos.section == 1 && L[3].role == METRO_ROLE_ACCENT, "then the section");
+  Player q = makeLogged(baseConfig({sec(1, 120, 4, 4)}));
+  q.start(0);
+  runToEnd(q);
+  CHECK(q.log().size() == 8 && q.log()[0].pos.countIn == 1, "section 1 gets a count-in too");
+}
+
+static void test_jump() {
+  std::printf("jumping lands on the next bar line, with a count-in\n");
+  Player p = makeLogged(baseConfig({sec(4, 120, 4, 4), sec(4, 60, 3, 4, 1, 0)}));
+  p.start();
+  renderAll(p, SR, 512);       // 2 beats in (bar 1)
+  p.jumpTo(1);
+  renderAll(p, SR * 12, 512);
+  auto& L = p.log();
+  // bar 1 plays out: beats 3 and 4 at 1.0 s and 1.5 s
+  CHECK(L[2].frame == SR && L[3].frame == SR * 3 / 2 && L[3].pos.countIn == 0, "rest of the bar plays");
+  CHECK(L[4].frame == SR * 2, "next event is exactly on the bar line");
+  CHECK(L[4].pos.section == 1 && L[4].pos.countIn == 1 && L[4].pos.bar == 0, "count-in of section 2");
+  CHECK(L[4].role == METRO_ROLE_COUNTIN_ACCENT, "accent");
+  CHECK(L[5].frame - L[4].frame == SR, "count-in at the section's tempo");
+  CHECK(L[7].pos.section == 1 && L[7].pos.countIn == 0, "then section 2 itself");
+  // jumping back is possible too, and a jump past the end is clamped
+  Player q = makeLogged(baseConfig({sec(2, 120, 4, 4), sec(2, 120, 4, 4)}));
+  q.start();
+  q.jumpTo(99);
+  runToEnd(q);
+  bool sawSec1 = false;
+  for (auto& e : q.log()) if (e.pos.section == 1) sawSec1 = true;
+  CHECK(sawSec1, "clamped to the last section");
+}
+
 static void test_endless() {
   std::printf("endless section\n");
   Player p = makeLogged(baseConfig({sec(0, 120, 4, 4)}));
@@ -630,6 +672,8 @@ int main() {
   test_ramp();
   test_multi_section();
   test_loop();
+  test_start_at_section();
+  test_jump();
   test_endless();
   test_block_invariance();
   test_cues();

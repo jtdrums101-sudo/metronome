@@ -53,6 +53,10 @@ Working and tested:
     Songs as list + editor in two panes.
 - Song sections are shown as coloured strips (list, editor, and per-song).
 
+- Songs: play from any section (the play button on its row) - always with a count-in,
+  even if the section has none in a normal playthrough. While a song plays, the same
+  button, or Previous / Next section, jumps at the end of the current bar, followed by
+  a count-in. Done in the engine (`metro_start_at`, `metro_jump_to`) so the bar line stays exact.
 - Playlists (setlists): songs in order (the same song can appear twice), play once
   through with a pause of 0-60 s between songs, or wait for Next. Play from any song,
   Previous / Next / Stop. Each song's own Repeat is ignored in a setlist. On Android the
@@ -63,7 +67,7 @@ Not built yet: ads, song analyzer (idea parked: BPM / beat / section
 detection for imported songs).
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # 224 engine checks, builds libmetronome_core.dylib
+    cd core && ./build.sh                 # 237 engine checks, builds libmetronome_core.dylib
     cd ../app && flutter test             # about 230 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 

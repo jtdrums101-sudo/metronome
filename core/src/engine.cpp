@@ -30,8 +30,10 @@ Player::Player(Config cfg, int sampleRate) : cfg_(std::move(cfg)), sr_(sampleRat
   voices_.reserve(64);
 }
 
-void Player::start() {
+void Player::start(int fromSection) {
   c_ = Cursor{};
+  jumpTo_ = -1;
+  announceAt_ = -1;
   framesDone_ = 0;
   endFrame_ = 0;
   voices_.clear();
@@ -45,7 +47,8 @@ void Player::start() {
     running_ = false;
     return;
   }
-  c_.countIn = cfg_.song[0].countInBars > 0;
+  if (fromSection >= 0) c_.sec = std::min(fromSection, int(cfg_.song.size()) - 1);
+  c_.countIn = fromSection >= 0 || cfg_.song[c_.sec].countInBars > 0;
   running_ = true;
 }
 
@@ -175,7 +178,11 @@ void Player::emitNext(int64_t blockStart) {
   // every later one during the last two beats of the bar before it starts.
   if (!firstEventDone_) {
     firstEventDone_ = true;
-    announce(cfg_.song[0].cue, frame, blockStart);
+    announce(cfg_.song[c_.sec].cue, frame, blockStart);
+  }
+  if (announceAt_ >= 0 && c_.sub == 0 && c_.beat == 0) {
+    announce(cfg_.song[announceAt_].cue, frame, blockStart);
+    announceAt_ = -1;
   }
   if (!ci && c_.sub == 0 && S.bars > 0 && c_.bar == S.bars - 1 &&
       c_.beat == std::max(0, S.num - 2)) {
@@ -201,6 +208,16 @@ void Player::emitNext(int64_t blockStart) {
   if (++c_.beat < S.num) return;
   c_.beat = 0;
   c_.bar++;
+  if (jumpTo_ >= 0) {  // bar end: switch section, counting in
+    const int target = std::min(jumpTo_, int(cfg_.song.size()) - 1);
+    jumpTo_ = -1;
+    c_.sec = target;
+    c_.bar = c_.beat = c_.sub = 0;
+    c_.mainBeat = 0;
+    c_.countIn = true;
+    announceAt_ = target;
+    return;
+  }
   if (ci) {
     if (c_.bar >= S.countInBars) {
       c_.countIn = false;
@@ -391,6 +408,14 @@ void metro_preview(MetroEngine* e, int32_t role) {
 }
 
 void metro_start(MetroEngine* e) { std::lock_guard<std::mutex> l(e->m); e->p.start(); }
+void metro_start_at(MetroEngine* e, int32_t section) {
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.start(section < 0 ? 0 : section);
+}
+void metro_jump_to(MetroEngine* e, int32_t section) {
+  std::lock_guard<std::mutex> l(e->m);
+  if (section >= 0) e->p.jumpTo(section);
+}
 void metro_stop(MetroEngine* e) { std::lock_guard<std::mutex> l(e->m); e->p.stop(); }
 int32_t metro_is_running(MetroEngine* e) {
   std::lock_guard<std::mutex> l(e->m);

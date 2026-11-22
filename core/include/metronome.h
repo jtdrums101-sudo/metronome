@@ -102,6 +102,10 @@ METRO_API void metro_preview_voice(MetroEngine* e, int32_t wordIndex);
 METRO_API void metro_preview(MetroEngine* e, int32_t role);
 
 METRO_API void metro_start(MetroEngine* e);
+/* Start at a section (0-based), always with at least one bar of count-in. */
+METRO_API void metro_start_at(MetroEngine* e, int32_t section);
+/* While playing: go to a section when the current bar ends, with a count-in. */
+METRO_API void metro_jump_to(MetroEngine* e, int32_t section);
 METRO_API void metro_stop(MetroEngine* e);
 METRO_API int32_t metro_is_running(MetroEngine* e);
 

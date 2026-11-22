@@ -29,6 +29,21 @@ void main() {
     setUp(() => e = FfiEngine(openAudio: false, libraryPath: lib));
     tearDown(() => e.dispose());
 
+    test('starting at a section and jumping reach the real core', () {
+      e.setSong([
+        const Section(bars: 2, bpmStart: 120),
+        const Section(bars: 2, bpmStart: 60),
+      ]);
+      e.startAt(1);
+      expect(e.isRunning, isTrue);
+      e.jumpTo(0);
+      e.stop();
+      e.start();
+      e.jumpTo(1);
+      e.stop();
+      expect(e.isRunning, isFalse);
+    });
+
     test('exposes the built-in sounds', () {
       expect(e.soundNames.length, greaterThanOrEqualTo(5));
       expect(e.soundNames.first.toLowerCase(), contains('woodblock'));

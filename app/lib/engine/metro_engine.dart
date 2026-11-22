@@ -37,6 +37,12 @@ abstract class MetroEngine {
   void setSong(List<Section> sections, {bool loop = false});
 
   void start();
+
+  /// Starts at [section] (0-based), always with at least one bar of count-in.
+  void startAt(int section);
+
+  /// While playing: go to [section] when the current bar ends, with a count-in.
+  void jumpTo(int section);
   void stop();
   bool get isRunning;
 

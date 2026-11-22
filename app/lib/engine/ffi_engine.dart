@@ -134,6 +134,10 @@ class FfiEngine implements MetroEngine {
       void Function(Pointer<Void>, int)>('metro_preview');
   late final _start = _lib.lookupFunction<Void Function(Pointer<Void>),
       void Function(Pointer<Void>)>('metro_start');
+  late final _startAt = _lib.lookupFunction<Void Function(Pointer<Void>, Int32),
+      void Function(Pointer<Void>, int)>('metro_start_at');
+  late final _jumpTo = _lib.lookupFunction<Void Function(Pointer<Void>, Int32),
+      void Function(Pointer<Void>, int)>('metro_jump_to');
   late final _stop = _lib.lookupFunction<Void Function(Pointer<Void>),
       void Function(Pointer<Void>)>('metro_stop');
   late final _isRunning = _lib.lookupFunction<Int32 Function(Pointer<Void>),
@@ -257,6 +261,12 @@ class FfiEngine implements MetroEngine {
 
   @override
   void start() => _start(_engine);
+
+  @override
+  void startAt(int section) => _startAt(_engine, section);
+
+  @override
+  void jumpTo(int section) => _jumpTo(_engine, section);
 
   @override
   void stop() => _stop(_engine);

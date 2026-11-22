@@ -76,7 +76,11 @@ class Player {
   Config& config() { return cfg_; }
   int sampleRate() const { return sr_; }
 
-  void start();
+  // fromSection >= 0 starts at that section, always with a count-in of at least one bar.
+  void start(int fromSection = -1);
+  // Go to this section when the current bar ends (with a count-in). Thread-safe via the
+  // C API's lock; a later call replaces an earlier one that has not happened yet.
+  void jumpTo(int section) { jumpTo_ = section; }
   void stop();
   // One-shots that work while stopped.
   void preview(int role) { triggerRole(role, 1.0f, framesDone_, framesDone_); }
@@ -141,6 +145,8 @@ class Player {
   std::vector<VoiceEvent> voiceLog_;
   std::vector<CueEvent> cueLog_;
   bool firstEventDone_ = false;
+  int jumpTo_ = -1;
+  int announceAt_ = -1;  // section whose name is spoken on the next downbeat
 };
 
 std::vector<SamplePtr> makeBuiltinSounds(int rate);
