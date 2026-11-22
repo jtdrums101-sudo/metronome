@@ -5,11 +5,13 @@ import '../state/metronome_controller.dart';
 import '../state/playlist_runner.dart';
 import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
+import '../tuner/tuner_controller.dart';
 import 'breakpoints.dart';
 import 'metronome_page.dart';
 import 'playlists_page.dart';
 import 'share_actions.dart';
 import 'songs_page.dart';
+import 'tuner_page.dart';
 import 'sounds_page.dart';
 
 /// Bottom navigation between the main areas. Play/Stop lives on the
@@ -23,8 +25,12 @@ class HomeShell extends StatefulWidget {
     required this.runner,
     required this.exporter,
     required this.share,
+    this.tuner,
   });
   final ShareActions share;
+
+  /// The guitar tuner (Android): adds a Tuner tab when present.
+  final TunerController? tuner;
   final SongExporter exporter;
   final MetronomeController controller;
   final SongsController songs;
@@ -37,6 +43,14 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+
+  /// The tuner listens through the microphone, so the metronome stops when it opens
+  /// (its clicks would otherwise be heard as the note).
+  void _select(int i) {
+    final tunerIndex = widget.tuner == null ? -1 : 4;
+    if (i == tunerIndex && widget.controller.playing) widget.controller.stop();
+    setState(() => _index = i);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,12 +67,14 @@ class _HomeShellState extends State<HomeShell> {
           runner: widget.runner,
           share: widget.share),
       SoundsPage(controller: widget.controller),
+      if (widget.tuner != null) TunerPage(controller: widget.tuner!, active: _index == 4),
     ];
-    const destinations = [
+    final destinations = [
       (Icons.timer_outlined, Icons.timer, 'Metronome'),
       (Icons.queue_music_outlined, Icons.queue_music, 'Songs'),
       (Icons.playlist_play_outlined, Icons.playlist_play, 'Playlists'),
       (Icons.graphic_eq, Icons.graphic_eq, 'Sounds'),
+      if (widget.tuner != null) (Icons.music_note_outlined, Icons.music_note, 'Tuner'),
     ];
     final body = IndexedStack(index: _index, children: pages);
     return LayoutBuilder(builder: (context, box) {
@@ -71,7 +87,7 @@ class _HomeShellState extends State<HomeShell> {
                 NavigationRail(
                   key: const Key('nav-rail'),
                   selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() => _index = i),
+                  onDestinationSelected: _select,
                   labelType: NavigationRailLabelType.all,
                   minWidth: 80,
                   destinations: [
@@ -92,7 +108,7 @@ class _HomeShellState extends State<HomeShell> {
         bottomNavigationBar: NavigationBar(
           key: const Key('nav-bar'),
           selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
+          onDestinationSelected: _select,
           destinations: [
             for (final (icon, selected, label) in destinations)
               NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),

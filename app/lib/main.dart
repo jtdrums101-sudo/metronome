@@ -9,6 +9,8 @@ import 'engine/sound_library.dart';
 import 'platform/playback_keeper.dart';
 import 'playlists/playlist_repository.dart';
 import 'songs/song_repository.dart';
+import 'tuner/pitch_source.dart';
+import 'tuner/tuner_settings.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -17,6 +19,7 @@ Future<void> main() async {
   SoundLibrary? library;
   var voice = const VoiceLibrary([]);
   var cues = const CueLibrary([]);
+  PitchSource? pitch;
   String? error;
   try {
     engine = FfiEngine();
@@ -38,6 +41,13 @@ Future<void> main() async {
     } catch (e) {
       debugPrint('Cue library failed to load: $e');
     }
+    if (Platform.isAndroid) {
+      try {
+        pitch = FfiPitchSource(); // the guitar tuner (Android); opens the microphone only when used
+      } catch (e) {
+        debugPrint('Tuner unavailable: $e'); // everything else works without it
+      }
+    }
   } catch (e) {
     error = e.toString();
   }
@@ -50,6 +60,8 @@ Future<void> main() async {
           keeper: Platform.isAndroid ? AndroidPlaybackKeeper() : const NoopPlaybackKeeper(),
           songRepository: FileSongRepository(),
           playlistRepository: FilePlaylistRepository(),
+          pitchSource: pitch,
+          tunerSettings: FileTunerSettingsRepository(),
         )
       : StartupErrorApp(message: error ?? 'Unknown error'));
 }

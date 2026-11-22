@@ -65,6 +65,18 @@ Working and tested:
   even if the section has none in a normal playthrough. While a song plays, the same
   button, or Previous / Next section, jumps at the end of the current bar, followed by
   a count-in. Done in the engine (`metro_start_at`, `metro_jump_to`) so the bar line stays exact.
+- Guitar tuner (Android only, a fifth tab): choose a tuning (Standard E, half step down,
+  Standard D, Drop D / C# / C / B / A, DADGAD, open G / D / E, 7-string, bass) and the reference
+  pitch (A4 = 415 to 466 Hz). It listens through the microphone (or a USB audio interface) and
+  shows the note, the frequency and the error in cents; it picks the nearest string by itself or
+  you lock one. The gauge zooms to +-10 cents close to the note, and +-1 cent counts as in tune.
+  Pitch detection is in the C++ core (`core/src/tuner.cpp`): the period is found with a
+  normalised autocorrelation (no octave errors, also when a small speaker loses the fundamental),
+  then the exact peak of the fundamental is fitted in a Hann-windowed spectrum, which is not
+  pulled by the sharp overtones of a stiff string. Tested on synthetic plucked strings: clean
+  tones within 0.15 cent (usually 0.01), stiff noisy strings within 0.5 cent, every string of
+  every tuning, 41 Hz to 1 kHz. The microphone is only on while the tab is open and the app is
+  in front; opening the tab stops the metronome. Real phone microphones are noisier than these tests.
 - Sharing between devices: songs and playlists travel as a small `.metro` file (JSON,
   `app/lib/share/`). "Share…" on a song or playlist (a playlist brings its songs), or
   "Share everything…" from the menu on the Songs and Playlists screens; "Import from
@@ -82,7 +94,7 @@ Not built yet: ads, song analyzer (idea parked: BPM / beat / section
 detection for imported songs).
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # 237 engine checks, builds libmetronome_core.dylib
+    cd core && ./build.sh                 # about 255 engine checks, builds libmetronome_core.dylib
     cd ../app && flutter test             # about 290 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 

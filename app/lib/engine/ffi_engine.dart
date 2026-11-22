@@ -49,7 +49,8 @@ final class _NPosition extends Struct {
 
 const _maxGroups = 8;
 
-DynamicLibrary _openLibrary(String? explicit) {
+/// Opens the native core (also used by the tuner).
+DynamicLibrary openCoreLibrary(String? explicit) {
   final path = explicit ?? Platform.environment['METRO_CORE_LIB'];
   if (path != null && path.isNotEmpty) return DynamicLibrary.open(path);
   if (Platform.isAndroid) return DynamicLibrary.open('libmetronome_core.so');
@@ -64,7 +65,7 @@ class FfiEngine implements MetroEngine {
     this.sampleRate = 48000,
     bool openAudio = true,
     String? libraryPath,
-  }) : _lib = _openLibrary(libraryPath) {
+  }) : _lib = openCoreLibrary(libraryPath) {
     _engine = _create(sampleRate);
     if (_engine == nullptr) throw EngineException('metro_create failed');
     final count = _soundCount(_engine);

@@ -113,6 +113,32 @@ METRO_API int32_t metro_is_running(MetroEngine* e);
 METRO_API void metro_render(MetroEngine* e, float* out, int32_t frames);
 METRO_API void metro_get_position(MetroEngine* e, MetroPosition* out);
 
+/* ---- Guitar tuner: pitch detection on microphone samples ---- */
+
+typedef struct MetroTuner MetroTuner;
+
+typedef struct {
+  int32_t valid;     /* 1 when a clear, pitched tone was found */
+  double frequency;  /* Hz (0 when not valid) */
+  float clarity;     /* 0..1: how clean and periodic the tone is */
+  float level;       /* RMS level of the analysed block, 0..1 */
+} MetroPitch;
+
+METRO_API MetroTuner* metro_tuner_create(int32_t sampleRate);
+METRO_API void metro_tuner_destroy(MetroTuner* t);
+/* Mono samples at the tuner's sample rate. Safe to call from the audio thread. */
+METRO_API void metro_tuner_feed(MetroTuner* t, const float* mono, int32_t frames);
+METRO_API void metro_tuner_reset(MetroTuner* t);
+METRO_API int32_t metro_tuner_sample_rate(MetroTuner* t);
+/* Analyses the newest samples. Call it from any thread, about 20 times a second. */
+METRO_API void metro_tuner_analyze(MetroTuner* t, MetroPitch* out);
+
+/* Opens the default microphone / input device and feeds [t] (which must outlive it).
+ * Returns null if no input could be opened (no device, or permission denied). */
+typedef struct MetroCapture MetroCapture;
+METRO_API MetroCapture* metro_capture_open(MetroTuner* t);
+METRO_API void metro_capture_close(MetroCapture* c);
+
 enum { METRO_FORMAT_WAV = 0, METRO_FORMAT_FLAC = 1 };
 
 /* Offline export of the current song, rendered by the same engine as live playback.

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include "../src/engine.hpp"
+#include "../src/tuner.hpp"
 
 using namespace metro;
 
@@ -665,6 +666,186 @@ static void demo() {
   metro_destroy(e);
 }
 
+
+// ---------------------------------------------------------------- guitar tuner
+
+struct Pluck {
+  double f0 = 110;
+  int sr = 48000;
+  double cents = 0;       // detune from f0
+  double inharm = 0;      // string stiffness: partial n at n*f*sqrt(1+B*n*n)
+  double noise = 0;       // white noise, RMS relative to the signal's RMS
+  int firstPartial = 1;   // 2 = the fundamental is missing (small speaker / microphone)
+  double decay = 3.0;     // 1/s
+  int partials = 14;
+  unsigned seed = 1;
+};
+
+static std::vector<float> pluck(const Pluck& p, int n) {
+  unsigned st = p.seed * 2654435761u + 12345u;
+  auto rnd = [&]() { st = st * 1664525u + 1013904223u; return double(st >> 8) / double(1u << 24); };
+  const double f = p.f0 * std::pow(2.0, p.cents / 1200.0);
+  std::vector<double> ph(size_t(p.partials) + 1), amp(size_t(p.partials) + 1), fr(size_t(p.partials) + 1);
+  for (int k = 1; k <= p.partials; ++k) {
+    ph[size_t(k)] = rnd() * 6.283185307179586;
+    amp[size_t(k)] = k < p.firstPartial ? 0.0 : 1.0 / std::pow(double(k), 1.1);
+    fr[size_t(k)] = k * f * std::sqrt(1.0 + p.inharm * k * k);
+    if (fr[size_t(k)] > p.sr * 0.45) amp[size_t(k)] = 0;
+  }
+  std::vector<double> x(static_cast<size_t>(n));
+  double sum = 0;
+  for (int i = 0; i < n; ++i) {
+    const double t = double(i) / p.sr;
+    double v = 0;
+    for (int k = 1; k <= p.partials; ++k)
+      v += amp[size_t(k)] * std::exp(-t * p.decay * (1 + 0.25 * k)) *
+           std::sin(6.283185307179586 * fr[size_t(k)] * t + ph[size_t(k)]);
+    x[size_t(i)] = v;
+    sum += v * v;
+  }
+  const double rms = std::sqrt(sum / n);
+  const double scale = 0.12 / (rms > 0 ? rms : 1);  // about -18 dBFS, like a decent signal
+  std::vector<float> out(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i) {
+    double g = (rnd() + rnd() + rnd() + rnd() - 2.0) * 1.7320508;  // roughly unit variance
+    out[size_t(i)] = float(x[size_t(i)] * scale + g * p.noise * 0.12);
+  }
+  return out;
+}
+
+static double centsBetween(double f, double ref) { return 1200.0 * std::log2(f / ref); }
+
+// Analyses what the tuner hears after the signal has been playing for [skip] samples.
+static PitchResult hear(const std::vector<float>& x, int sr, size_t upTo) {
+  Tuner t(sr);
+  t.feed(x.data(), int(upTo));
+  return t.analyze();
+}
+
+static void test_tuner_accuracy() {
+  std::printf("tuner: clean harmonic tones, every string of every tuning, +-0.15 cent\n");
+  const double notes[] = {30.87, 41.20, 49.00, 55.00, 61.74, 65.41, 69.30, 73.42, 82.41, 98.00,
+                          110.00, 123.47, 146.83, 196.00, 220.00, 246.94, 329.63, 440.0, 659.26, 987.77};
+  const double offs[] = {-37.3, -8.1, -0.4, 0.0, 0.7, 12.9, 44.4};
+  double worst = 0;
+  int bad = 0, total = 0;
+  for (int sr : {48000, 44100})
+    for (double f0 : notes)
+      for (double c : offs) {
+        Pluck p;
+        p.f0 = f0; p.sr = sr; p.cents = c; p.seed = unsigned(total + 1);
+        auto x = pluck(p, 16384);
+        PitchResult r = hear(x, sr, 16384);
+        ++total;
+        if (!r.valid) { ++bad; std::printf("  not detected: %.2f Hz %+.1f c sr %d\n", f0, c, sr); continue; }
+        const double err = std::fabs(centsBetween(r.frequency, f0 * std::pow(2.0, c / 1200.0)));
+        worst = std::max(worst, err);
+        if (err > 0.15) { ++bad; std::printf("  %.2f Hz %+.1f c sr %d: %.3f cent off\n", f0, c, sr, err); }
+      }
+  std::printf("  %d tones, worst error %.4f cent\n", total, worst);
+  CHECK(bad == 0, "%d of %d tones missed the 0.15 cent target", bad, total);
+  CHECK(worst < 0.15, "worst %.3f", worst);
+}
+
+static void test_tuner_real_strings() {
+  std::printf("tuner: stiff strings, decay and noise (about 25 dB signal to noise), +-0.5 cent\n");
+  const double notes[] = {41.20, 65.41, 82.41, 110.0, 146.83, 196.0, 246.94, 329.63};
+  double worst = 0;
+  int bad = 0, total = 0;
+  for (double f0 : notes)
+    for (double c : {-30.0, -3.3, 0.0, 2.2, 25.0}) {
+      Pluck p;
+      p.f0 = f0; p.cents = c; p.inharm = 0.00018; p.noise = 0.056; p.decay = 2.5; p.seed = unsigned(total + 50);
+      auto x = pluck(p, 16384);
+      PitchResult r = hear(x, 48000, 16384);
+      ++total;
+      // the fundamental of a stiff string is what the player tunes to: the reference is f0 itself
+      const double err = r.valid ? std::fabs(centsBetween(r.frequency, f0 * std::pow(2.0, c / 1200.0))) : 99;
+      worst = std::max(worst, err);
+      if (err > 0.5) { ++bad; std::printf("  %.2f Hz %+.1f c: %.3f cent off\n", f0, c, err); }
+    }
+  std::printf("  %d tones, worst error %.4f cent\n", total, worst);
+  CHECK(bad == 0, "%d of %d real-string tones outside 0.5 cent", bad, total);
+}
+
+static void test_tuner_missing_fundamental() {
+  std::printf("tuner: weak or missing fundamental still gives the right note, not the octave\n");
+  int bad = 0;
+  for (double f0 : {65.41, 82.41, 110.0, 146.83, 196.0}) {
+    for (int first : {2, 3}) {
+      Pluck p;
+      p.f0 = f0; p.firstPartial = first; p.cents = 4.0; p.seed = 9;
+      auto x = pluck(p, 16384);
+      PitchResult r = hear(x, 48000, 16384);
+      const double err = r.valid ? std::fabs(centsBetween(r.frequency, f0 * std::pow(2.0, 4.0 / 1200.0))) : 9999;
+      if (err > 0.5) { ++bad; std::printf("  %.2f Hz from partial %d: %.1f cent off (%.2f Hz)\n", f0, first, err, r.frequency); }
+    }
+  }
+  CHECK(bad == 0, "%d octave or accuracy errors", bad);
+}
+
+static void test_tuner_rejects_non_tones() {
+  std::printf("tuner: silence, noise and very quiet signals are not reported as notes\n");
+  std::vector<float> silence(16384, 0.0f);
+  CHECK(!hear(silence, 48000, 16384).valid, "silence");
+  Pluck n; n.f0 = 110; n.firstPartial = 99; n.partials = 99;  // no partials: only noise
+  n.noise = 1.0;
+  auto hiss = pluck(n, 16384);
+  CHECK(!hear(hiss, 48000, 16384).valid, "white noise");
+  Pluck q; q.f0 = 196;
+  auto quiet = pluck(q, 16384);
+  for (auto& v : quiet) v *= 0.005f;  // about -66 dBFS
+  CHECK(!hear(quiet, 48000, 16384).valid, "inaudible signal");
+  auto ok = pluck(q, 16384);
+  CHECK(hear(ok, 48000, 16384).valid, "the same tone at normal level is heard");
+}
+
+static void test_tuner_follows_the_note() {
+  std::printf("tuner: moves to a new note quickly, and the ring buffer survives wrap-around\n");
+  Pluck a; a.f0 = 82.41; a.seed = 3;
+  Pluck b; b.f0 = 110.0; b.seed = 4;
+  auto xa = pluck(a, 40000), xb = pluck(b, 40000);
+  Tuner t(48000);
+  // feed in small device-sized chunks, well past the ring size, so the ring wraps
+  for (size_t i = 0; i + 480 <= xa.size(); i += 480) t.feed(&xa[i], 480);
+  PitchResult r = t.analyze();
+  CHECK(r.valid && std::fabs(centsBetween(r.frequency, 82.41)) < 0.1, "E2 heard, got %.3f Hz", r.frequency);
+  // a new string: after 8192 new samples (170 ms) the answer must be the new note
+  for (size_t i = 0; i + 480 <= 8640; i += 480) t.feed(&xb[i], 480);
+  r = t.analyze();
+  CHECK(r.valid && std::fabs(centsBetween(r.frequency, 110.0)) < 0.2, "A2 heard, got %.3f Hz", r.frequency);
+  // chunked and one-shot feeding give the same answer
+  Tuner one(48000);
+  one.feed(xa.data(), 30000);
+  Tuner chunked(48000);
+  for (size_t i = 0; i + 300 <= 30000; i += 300) chunked.feed(&xa[i], 300);
+  CHECK(std::fabs(one.analyze().frequency - chunked.analyze().frequency) < 1e-9, "chunking changes nothing");
+}
+
+static void test_tuner_c_api() {
+  std::printf("tuner: C API\n");
+  CHECK(metro_tuner_create(100) == nullptr, "absurd rate refused");
+  MetroTuner* t = metro_tuner_create(48000);
+  CHECK(t != nullptr, "created");
+  MetroPitch out;
+  metro_tuner_analyze(t, &out);
+  CHECK(out.valid == 0, "nothing heard yet");
+  Pluck p; p.f0 = 196.0; p.cents = -12.0;
+  auto x = pluck(p, 16384);
+  metro_tuner_feed(t, x.data(), 16384);
+  metro_tuner_analyze(t, &out);
+  CHECK(out.valid == 1 && std::fabs(centsBetween(out.frequency, 196.0 * std::pow(2.0, -12.0 / 1200.0))) < 0.5,
+        "G3 -12 c, got %.3f", out.frequency);
+  CHECK(out.clarity > 0.9f && out.level > 0.05f, "clarity %.2f level %.3f", out.clarity, out.level);
+  metro_tuner_reset(t);
+  metro_tuner_analyze(t, &out);
+  CHECK(out.valid == 0, "reset forgets");
+  metro_tuner_feed(nullptr, x.data(), 10);  // must not crash
+  metro_tuner_analyze(nullptr, &out);
+  CHECK(out.valid == 0, "null tuner");
+  metro_tuner_destroy(t);
+}
+
 int main() {
   test_count_in_timing();
   test_odd_meter();
@@ -674,6 +855,12 @@ int main() {
   test_loop();
   test_start_at_section();
   test_jump();
+  test_tuner_accuracy();
+  test_tuner_real_strings();
+  test_tuner_missing_fundamental();
+  test_tuner_rejects_non_tones();
+  test_tuner_follows_the_note();
+  test_tuner_c_api();
   test_endless();
   test_block_invariance();
   test_cues();

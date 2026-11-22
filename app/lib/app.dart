@@ -7,6 +7,10 @@ import 'engine/sound_library.dart';
 import 'export/export_destination.dart';
 import 'export/song_exporter.dart';
 import 'platform/playback_keeper.dart';
+import 'tuner/mic_permission.dart';
+import 'tuner/pitch_source.dart';
+import 'tuner/tuner_controller.dart';
+import 'tuner/tuner_settings.dart';
 import 'share/share_transport.dart';
 import 'playlists/playlist_repository.dart';
 import 'songs/song_repository.dart';
@@ -31,6 +35,10 @@ class MetronomeApp extends StatefulWidget {
     this.exportDestination = const FilePickerDestination(),
     this.exportTempDir,
     this.shareTransport = const SystemShareTransport(),
+    this.pitchSource,
+    this.microphone = const SystemMicrophonePermission(),
+    this.tunerSettings,
+    this.enableTuner,
   });
   final MetroEngine engine;
   final SoundLibrary library;
@@ -53,6 +61,14 @@ class MetronomeApp extends StatefulWidget {
   /// How songs and playlists are shared and imported (share sheet / save dialog / file picker).
   final ShareTransport shareTransport;
 
+  /// Where the guitar tuner gets its pitch from (the microphone, via the core).
+  final PitchSource? pitchSource;
+  final MicrophonePermission microphone;
+  final TunerSettingsRepository? tunerSettings;
+
+  /// Show the Tuner tab. By default: on Android, when there is a pitch source.
+  final bool? enableTuner;
+
   @override
   State<MetronomeApp> createState() => _MetronomeAppState();
 }
@@ -70,6 +86,14 @@ class _MetronomeAppState extends State<MetronomeApp> {
       SongsController(widget.songRepository ?? MemorySongRepository())..load();
   late final PlaylistsController playlists =
       PlaylistsController(songs, widget.playlistRepository ?? MemoryPlaylistRepository())..load();
+  late final TunerController? tuner = (widget.enableTuner ?? (Platform.isAndroid && widget.pitchSource != null)) &&
+          widget.pitchSource != null
+      ? TunerController(
+          source: widget.pitchSource!,
+          permission: widget.microphone,
+          settings: widget.tunerSettings,
+        )
+      : null;
   late final ShareActions share =
       ShareActions(songs: songs, playlists: playlists, transport: widget.shareTransport);
   late final PlaylistRunner runner =
@@ -77,6 +101,8 @@ class _MetronomeAppState extends State<MetronomeApp> {
 
   @override
   void dispose() {
+    tuner?.dispose();
+    widget.pitchSource?.dispose();
     runner.dispose();
     playlists.flush();
     playlists.dispose();
@@ -99,6 +125,7 @@ class _MetronomeAppState extends State<MetronomeApp> {
             playlists: playlists,
             runner: runner,
             exporter: exporter,
-            share: share),
+            share: share,
+            tuner: tuner),
       );
 }

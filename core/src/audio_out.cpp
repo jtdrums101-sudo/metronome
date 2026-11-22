@@ -21,7 +21,50 @@ static void onData(ma_device* d, void* out, const void*, ma_uint32 frames) {
   metro_render(a->engine, static_cast<float*>(out), int32_t(frames));
 }
 
+// ---- microphone / line input for the tuner
+
+struct MetroCapture {
+  ma_device device;
+  MetroTuner* tuner;
+};
+
+static void onCapture(ma_device* d, void*, const void* in, ma_uint32 frames) {
+  MetroCapture* c = static_cast<MetroCapture*>(d->pUserData);
+  metro_tuner_feed(c->tuner, static_cast<const float*>(in), int32_t(frames));
+}
+
 extern "C" {
+
+MetroCapture* metro_capture_open(MetroTuner* t) {
+  if (!t) return nullptr;
+  MetroCapture* c = new MetroCapture();
+  c->tuner = t;
+  ma_device_config cfg = ma_device_config_init(ma_device_type_capture);
+  cfg.capture.format = ma_format_f32;
+  cfg.capture.channels = 1;  // mono: miniaudio mixes down a stereo interface for us
+  cfg.sampleRate = ma_uint32(metro_tuner_sample_rate(t));
+  cfg.dataCallback = onCapture;
+  cfg.pUserData = c;
+  cfg.performanceProfile = ma_performance_profile_low_latency;
+  // Android: no automatic gain, noise suppression or echo cancelling - they would bend the pitch
+  cfg.aaudio.inputPreset = ma_aaudio_input_preset_unprocessed;
+  if (ma_device_init(nullptr, &cfg, &c->device) != MA_SUCCESS) {
+    delete c;
+    return nullptr;
+  }
+  if (ma_device_start(&c->device) != MA_SUCCESS) {
+    ma_device_uninit(&c->device);
+    delete c;
+    return nullptr;
+  }
+  return c;
+}
+
+void metro_capture_close(MetroCapture* c) {
+  if (!c) return;
+  ma_device_uninit(&c->device);  // stops the callback before returning
+  delete c;
+}
 
 MetroAudio* metro_audio_open(MetroEngine* e, int32_t sampleRate) {
   if (!e) return nullptr;
