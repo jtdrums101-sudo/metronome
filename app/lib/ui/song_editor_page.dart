@@ -127,7 +127,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
       listenable: widget.songs,
       leading: CircleAvatar(
         radius: 14,
-        backgroundColor: Palette.section(i),
+        backgroundColor: Palette.section(sectionColorIndexes(_song!.sections)[i]),
         foregroundColor: Palette.background,
         child: Text('${i + 1}', style: const TextStyle(fontSize: 13)),
       ),
@@ -333,6 +333,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _SectionRow(
                       index: i,
+                      colorIndex: sectionColorIndexes(song.sections)[i],
                       section: song.sections[i],
                       active: i == activeSection,
                       playing: playing,
@@ -451,6 +452,7 @@ String _sectionExtras(SongSection s) => [
 class _SectionRow extends StatelessWidget {
   const _SectionRow({
     required this.index,
+    required this.colorIndex,
     required this.section,
     required this.active,
     required this.playing,
@@ -463,6 +465,9 @@ class _SectionRow extends StatelessWidget {
   });
 
   final int index;
+
+  /// Palette index; sections with the same name share one.
+  final int colorIndex;
   final SongSection section;
   final bool active;
 
@@ -479,7 +484,7 @@ class _SectionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final cs = t.colorScheme;
-    final color = Palette.section(index);
+    final color = Palette.section(colorIndex);
     final name = section.name.isEmpty ? 'Section ${index + 1}' : section.name;
     return Card(
       shape: RoundedRectangleBorder(

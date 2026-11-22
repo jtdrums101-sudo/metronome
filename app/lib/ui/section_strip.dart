@@ -37,6 +37,7 @@ class SectionStrip extends StatelessWidget {
     }
     final r = Radius.circular(height / 2 > 10 ? 10 : height / 2);
     final n = song.sections.length;
+    final colors = sectionColorIndexes(song.sections);
     return Semantics(
       label: 'Sections: ${[
         for (var i = 0; i < n; i++)
@@ -55,7 +56,7 @@ class SectionStrip extends StatelessWidget {
                 child: DecoratedBox(
                   key: Key('strip-$i'),
                   decoration: BoxDecoration(
-                    color: Palette.section(i),
+                    color: Palette.section(colors[i]),
                     borderRadius: BorderRadius.horizontal(
                       left: i == 0 ? r : const Radius.circular(2),
                       right: i == n - 1 ? r : const Radius.circular(2),

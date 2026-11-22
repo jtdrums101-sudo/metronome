@@ -219,3 +219,19 @@ String formatDuration(Duration d) {
   final s = d.inSeconds;
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
+
+/// Which colour (an index into the section palette) each section gets. Sections with
+/// the same name share a colour, so a song's repeated Verse or Chorus match; every
+/// unnamed section gets a colour of its own.
+List<int> sectionColorIndexes(List<SongSection> sections) {
+  final seen = <String, int>{};
+  var next = 0;
+  return [
+    for (final s in sections)
+      () {
+        final key = s.name.trim().toLowerCase();
+        if (key.isEmpty) return next++;
+        return seen.putIfAbsent(key, () => next++);
+      }()
+  ];
+}

@@ -40,6 +40,12 @@ CUES = [
     ("breakSection", "Break", "bɹˈeɪk"), ("fill", "Fill", "fˈɪl"), ("outro", "Outro", "ˈaʊtɹəʊ"),
     ("end", "End", "ˈɛnd"),
 ]
+# NOTE: app/assets/cues/bridge.wav was picked by ear from several takes and is NOT
+# reproduced by this script. The model turns a final "dg" into a long unvoiced hiss
+# ("bridtsch"); the kept take was made with phonemes "bɹˈɪdʒə" (a vowel after the word
+# voices the "dg"), the trailing vowel cut off right after the "dg", at
+# noise_scale 0.3, length_scale 1.3, noise_w 0.3. Same voice and loudness as the rest.
+# Re-running this script replaces it with the plain version, so copy it back.
 COUNT_SPEED = 0.85  # counts are spoken ~15% faster so they fit fast tempos
 TARGET_RMS_DB = -19.0
 PEAK_LIMIT = 0.89
