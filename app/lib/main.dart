@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'engine/ffi_engine.dart';
 import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
+import 'platform/playback_keeper.dart';
 import 'songs/song_repository.dart';
 
 Future<void> main() async {
@@ -42,6 +45,7 @@ Future<void> main() async {
           library: library,
           voice: voice,
           cues: cues,
+          keeper: Platform.isAndroid ? AndroidPlaybackKeeper() : const NoopPlaybackKeeper(),
           songRepository: FileSongRepository(),
         )
       : StartupErrorApp(message: error ?? 'Unknown error'));

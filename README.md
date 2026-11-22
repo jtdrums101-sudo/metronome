@@ -41,11 +41,11 @@ Working and tested:
   (`file_picker`); the whole file is held in memory, so very large WAVs are flagged.
   MP3 is not offered: the usual encoder (LAME) is LGPL and needs a licensing decision.
 
-Not built yet: playlists, background playback service on Android, ads.
+Not built yet: playlists, ads.
 
 ## Tests (macOS)
     cd core && ./build.sh                 # 224 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 108 tests, incl. real-engine FFI tests
+    cd ../app && flutter test             # 118 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC
@@ -57,19 +57,26 @@ with C++" workload (includes CMake). Copy this whole folder (core/ and app/), th
 
 `app/windows/CMakeLists.txt` builds `core/` into metronome_core.dll next to the exe.
 
-## Run on Android
-Needs Android Studio / SDK + NDK and a phone with USB debugging:
+## Android
+The cloud build (`.github/workflows/build.yml`, job `android`) produces a release
+APK signed with the debug key: download artifact `metronome-android`, copy
+`app-release.apk` to the phone, allow "install unknown apps" for the app you open
+it with, install. To build locally you need Android Studio / SDK + NDK 28 and
+CMake 3.22.1:
 
-    cd app
-    flutter run -d <device>
+    cd app && flutter build apk --release
 
-`app/android/app/build.gradle.kts` builds `core/` via CMake (version 3.22.1, install
-it through the SDK Manager). Check that the click stays tight with the screen off
-once background playback is added.
+Playback keeps running with the screen off through a foreground "media playback"
+service (`android/.../PlaybackService.kt`, started over the `metronome/playback`
+method channel): a notification is shown while the click plays, a partial wake lock
+is held (6 h safety cap), and swiping the app away stops it. Android 13+ asks for
+notification permission the first time you press play (the service works without it,
+the notification is just hidden). The native library is linked for 16 KB pages.
 
 ## Known limits
-- Windows/Android native builds are wired up but NOT yet built or run by me
-  (developed on macOS without Android SDK or Windows).
+- Windows is built and tested by CI and by the owner. The Android APK is built by CI but
+  not yet tried on a phone (no Android SDK or device here): check audio timing, screen-off
+  playback and the save dialog.
 - Setters and the audio callback share a mutex (microsecond sections); make lock-free later.
 - Decay can shorten a recorded sample but not lengthen it past its natural tail
   (a gentle tail-extension could be added later).

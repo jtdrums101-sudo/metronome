@@ -6,6 +6,7 @@ import '../engine/metro_engine.dart';
 import '../engine/models.dart';
 import '../engine/sound_library.dart';
 import '../export/export_options.dart';
+import '../platform/playback_keeper.dart';
 import '../songs/song.dart';
 import 'meter.dart';
 
@@ -15,7 +16,9 @@ const maxBpm = 300;
 /// Holds the live metronome settings and keeps the engine in sync.
 class MetronomeController extends ChangeNotifier {
   MetronomeController(this.engine, this.library,
-      {this.voice = const VoiceLibrary([]), this.cues = const CueLibrary([])})
+      {this.voice = const VoiceLibrary([]),
+      this.cues = const CueLibrary([]),
+      this.keeper = const NoopPlaybackKeeper()})
       : _defaults = defaultRolesFor(library) {
     _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
@@ -30,6 +33,9 @@ class MetronomeController extends ChangeNotifier {
   final SoundLibrary library;
   final VoiceLibrary voice;
   final CueLibrary cues;
+
+  /// Keeps playback alive in the background (Android foreground service).
+  final PlaybackKeeper keeper;
   final Map<SoundRole, RoleSettings> _defaults;
 
   int _bpm = 120;
@@ -246,6 +252,8 @@ class MetronomeController extends ChangeNotifier {
 
   void _begin() {
     engine.start();
+    final label = _activeSong != null ? 'Playing ${_activeSong!.name}' : 'Metronome is running';
+    unawaited(keeper.start(label: label));
     _playing = true;
     _pos = const Position();
     _poll?.cancel();
@@ -255,6 +263,7 @@ class MetronomeController extends ChangeNotifier {
 
   void stop() {
     engine.stop();
+    if (_playing) unawaited(keeper.stop());
     _playing = false;
     _activeSong = null;
     _poll?.cancel();
@@ -298,6 +307,7 @@ class MetronomeController extends ChangeNotifier {
   @override
   void dispose() {
     _poll?.cancel();
+    if (_playing) unawaited(keeper.stop());
     engine.stop();
     engine.dispose();
     super.dispose();

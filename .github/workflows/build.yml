@@ -1,0 +1,105 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Builds and tests the C++ engine with MSVC.
+      - name: Engine tests (MSVC)
+        working-directory: core
+        shell: pwsh
+        run: |
+          cmake -S . -B build
+          cmake --build build --config Release
+          New-Item -ItemType Directory -Force out | Out-Null
+          ./build/Release/core_tests.exe
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Dart tests
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Build Windows app
+        working-directory: app
+        run: flutter build windows --release
+
+      # Ship the Visual C++ runtime next to the exe so nothing must be installed first.
+      - name: Bundle VC++ runtime
+        shell: pwsh
+        run: |
+          $dest = "app/build/windows/x64/runner/Release"
+          foreach ($f in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$f" $dest
+          }
+          Get-ChildItem $dest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metronome-windows
+          path: app/build/windows/x64/runner/Release
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      # Let Gradle install the exact NDK / CMake it asks for.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Dart tests
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test
+
+      # Release build, signed with the debug key for now (fine for installing on your own phone).
+      - name: Build APK
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Show what was built
+        run: ls -la app/build/app/outputs/flutter-apk/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metronome-android
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  engine-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # A third compiler (GCC) over the same engine and its 200+ checks.
+      - name: Engine tests (GCC)
+        working-directory: core
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+          mkdir -p out
+          ./build/core_tests

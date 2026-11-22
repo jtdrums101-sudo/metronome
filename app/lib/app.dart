@@ -6,6 +6,7 @@ import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
 import 'export/export_destination.dart';
 import 'export/song_exporter.dart';
+import 'platform/playback_keeper.dart';
 import 'songs/song_repository.dart';
 import 'state/metronome_controller.dart';
 import 'state/songs_controller.dart';
@@ -18,6 +19,7 @@ class MetronomeApp extends StatefulWidget {
     required this.library,
     this.voice = const VoiceLibrary([]),
     this.cues = const CueLibrary([]),
+    this.keeper = const NoopPlaybackKeeper(),
     this.songRepository,
     this.exportDestination = const FilePickerDestination(),
     this.exportTempDir,
@@ -26,6 +28,7 @@ class MetronomeApp extends StatefulWidget {
   final SoundLibrary library;
   final VoiceLibrary voice;
   final CueLibrary cues;
+  final PlaybackKeeper keeper;
 
   /// Where songs are stored; defaults to an in-memory store (tests).
   final SongRepository? songRepository;
@@ -43,7 +46,7 @@ class MetronomeApp extends StatefulWidget {
 class _MetronomeAppState extends State<MetronomeApp> {
   late final MetronomeController controller =
       MetronomeController(widget.engine, widget.library,
-          voice: widget.voice, cues: widget.cues);
+          voice: widget.voice, cues: widget.cues, keeper: widget.keeper);
   late final SongExporter exporter = SongExporter(
     controller: controller,
     destination: widget.exportDestination,
