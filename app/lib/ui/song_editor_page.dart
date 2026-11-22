@@ -10,6 +10,8 @@ import '../export/song_exporter.dart';
 import 'export_page.dart';
 import 'hold_repeat_button.dart';
 import 'number_dialog.dart';
+import 'section_strip.dart';
+import '../theme/app_theme.dart';
 
 /// Edit one song: name, repeat, and an ordered list of sections.
 class SongEditorPage extends StatefulWidget {
@@ -206,6 +208,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _Header(
                     song: song,
+                    activeSection: activeSection,
                     nameController: _name,
                     onName: (v) => widget.songs.update(song.copyWith(name: v)),
                     onLoop: (v) => widget.songs.update(song.copyWith(loop: v)),
@@ -245,12 +248,14 @@ class _SongEditorPageState extends State<SongEditorPage> {
 class _Header extends StatelessWidget {
   const _Header({
     required this.song,
+    required this.activeSection,
     required this.nameController,
     required this.onName,
     required this.onLoop,
   });
 
   final Song song;
+  final int activeSection;
   final TextEditingController nameController;
   final ValueChanged<String> onName;
   final ValueChanged<bool> onLoop;
@@ -268,7 +273,9 @@ class _Header extends StatelessWidget {
           style: t.textTheme.headlineSmall,
           decoration: const InputDecoration(labelText: 'Song name'),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
+        SectionStrip(song: song, height: 30, showNumbers: true, activeIndex: activeSection),
+        const SizedBox(height: 10),
         Text(song.summary,
             style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         SwitchListTile(
@@ -332,8 +339,8 @@ class _SectionCard extends StatelessWidget {
                 ),
                 CircleAvatar(
                   radius: 13,
-                  backgroundColor: active ? cs.primary : cs.secondaryContainer,
-                  foregroundColor: active ? cs.onPrimary : cs.onSecondaryContainer,
+                  backgroundColor: Palette.section(index),
+                  foregroundColor: Palette.background,
                   child: Text('${index + 1}', style: const TextStyle(fontSize: 13)),
                 ),
                 const SizedBox(width: 10),

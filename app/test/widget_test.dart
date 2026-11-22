@@ -147,15 +147,21 @@ void main() {
       library: testLibrary,
       voice: const VoiceLibrary([5, 6, 7, 8]),
     ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'phone main screen');
+    // the meter lives in a sheet on the phone
+    await tester.tap(find.byKey(const Key('tile-meter')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'meter sheet');
     final chip = find.widgetWithText(ChoiceChip, '12/8');
     await tester.ensureVisible(chip);
-    await tester.pump();
-    expect(tester.takeException(), isNull, reason: 'before selecting 12/8');
     await tester.tap(chip);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'after selecting 12/8');
-    expect(find.byKey(const Key('signature-value')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('signature-value'))).data, '12/8');
+    await tester.tap(find.byKey(const Key('sheet-done')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('tile-meter')), matching: find.text('12/8')),
+        findsOneWidget);
     for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();

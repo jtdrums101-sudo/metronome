@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../songs/song.dart';
 import '../state/metronome_controller.dart';
 import '../state/songs_controller.dart';
+import 'section_strip.dart';
 import '../export/song_exporter.dart';
 import 'export_page.dart';
 import 'song_editor_page.dart';
@@ -174,7 +175,9 @@ class _SongTile extends StatelessWidget {
         onTap: onOpen,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-          child: Row(
+          child: Column(
+            children: [
+          Row(
             children: [
               Expanded(
                 child: Column(
@@ -211,6 +214,15 @@ class _SongTile extends StatelessWidget {
                   PopupMenuItem(value: 'del', child: Text('Delete')),
                 ],
               ),
+            ],
+          ),
+          if (song.sections.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: SectionStrip(song: song, height: 8),
+            ),
+          ],
             ],
           ),
         ),

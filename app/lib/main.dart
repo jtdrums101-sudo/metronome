@@ -8,6 +8,7 @@ import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
 import 'platform/playback_keeper.dart';
 import 'songs/song_repository.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
