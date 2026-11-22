@@ -42,17 +42,23 @@ Working and tested:
   MP3 is not offered: the usual encoder (LAME) is LGPL and needs a licensing decision.
 
 - Look: the Runika logo red (#991505) on maroon-black. Three strengths of the red
-  (fills / thin shapes / small text) with contrast rules enforced in
-  `app/test/theme_test.dart` (`app/lib/theme/app_theme.dart`). Phone: tempo dial,
-  four setting tiles that open sheets, Start inline. Wide: two columns. Song
-  sections are shown as coloured strips.
+  (fills / thin shapes / small text), contrast rules enforced in
+  `app/test/theme_test.dart` (`app/lib/theme/app_theme.dart`).
+- Layouts follow the window width (`app/lib/ui/breakpoints.dart`):
+  * under 700 px, phone: tempo dial, four setting tiles that open sheets, Start inline;
+    song sections as simple rows that open a sheet of large controls; Sounds as plain
+    rows that open a sheet; bottom navigation bar;
+  * 700-900 px: single centred column, section settings open inline;
+  * 900 px and up, Windows: side navigation rail, tempo and settings side by side,
+    Songs as list + editor in two panes.
+- Song sections are shown as coloured strips (list, editor, and per-song).
 
-Not built yet: playlists, ads; the song editor / sounds as sheets and a Windows
-side rail with two-pane songs (see the design mockups discussed in the chat).
+Not built yet: playlists, ads, song analyzer (idea parked: BPM / beat / section
+detection for imported songs).
 
 ## Tests (macOS)
     cd core && ./build.sh                 # 224 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 162 tests, incl. real-engine FFI tests
+    cd ../app && flutter test             # 193 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

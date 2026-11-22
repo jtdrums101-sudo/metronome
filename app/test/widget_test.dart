@@ -184,6 +184,6 @@ void main() {
     expect(engine.previews, [SoundRole.accent]);
 
     expect(find.text('Count-in accent'), findsOneWidget);
-    expect(find.text('+4 st'), findsOneWidget);
+    expect(find.textContaining('+4 st'), findsOneWidget, reason: 'shown in the Accent row');
   });
 }

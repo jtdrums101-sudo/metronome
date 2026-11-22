@@ -22,7 +22,7 @@ class Harness {
 }
 
 Future<Harness> pump(WidgetTester tester,
-    {List<Song> songs = const [], Size size = const Size(900, 2000)}) async {
+    {List<Song> songs = const [], Size size = const Size(800, 2000)}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -53,7 +53,24 @@ void main() {
     expect(songs.single.sections.single.countInBars, 1);
   });
 
-  testWidgets('renaming, adding a section and editing bars are saved', (tester) async {
+  Future<void> openRow(WidgetTester tester, int i) async {
+    final row = find.byKey(Key('section-row-$i'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pickChoice(WidgetTester tester, String openKey, int i, String label) async {
+    final f = find.byKey(Key('$openKey-$i'));
+    await tester.ensureVisible(f);
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('choice-$label')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('rename, add a section and edit its bars (wide window: the row opens inline)',
+      (tester) async {
     final h = await pump(tester, songs: [two]);
     await tester.tap(find.text('Two parts'));
     await tester.pumpAndSettle();
@@ -68,18 +85,56 @@ void main() {
     expect(song.sections[2].bars, 4, reason: 'a new section copies the previous one');
     expect(song.sections[2].countInBars, 0, reason: 'but without a count-in');
 
+    await openRow(tester, 0);
     final plus = find.byKey(const Key('bars-plus-0'));
-    await tester.ensureVisible(plus);
     await tester.tap(plus);
     await tester.pump();
     song = (await h.saved()).single;
     expect(song.sections[0].bars, 9);
+    await tester.tap(find.byKey(const Key('bars-minus-0')));
+    await tester.pump();
+    expect((await h.saved()).single.sections[0].bars, 8);
   });
 
-  testWidgets('gradual tempo change and meter with accent grouping', (tester) async {
+  testWidgets('rows read as a one-line summary of the section', (tester) async {
+    await pump(tester, songs: [
+      const Song(id: 'q', name: 'Summaries', sections: [
+        SongSection(name: 'Verse', bars: 8, bpmStart: 100),
+        SongSection(name: 'Chorus', bars: 4, bpmStart: 120, countInBars: 1, cue: CueWord.chorus),
+        SongSection(bars: 16, bpmStart: 90, bpmEnd: 140, num: 7, den: 8, groups: [2, 2, 3]),
+      ]),
+    ]);
+    await tester.tap(find.text('Summaries'));
+    await tester.pumpAndSettle();
+    expect(find.text('8 bars · 100 BPM · 4/4'), findsOneWidget);
+    expect(find.byKey(const Key('section-extras-0')), findsNothing, reason: 'nothing extra to say');
+    expect(find.text('4 bars · 120 BPM · 4/4'), findsOneWidget);
+    expect(find.text('Count-in 1 · Says Chorus'), findsOneWidget, reason: 'extras get their own line');
+    expect(find.text('Section 3'), findsOneWidget, reason: 'unnamed sections get a number');
+    expect(find.text('16 bars · 90 to 140 BPM · 7/8 · 2 + 2 + 3'), findsOneWidget);
+  });
+
+  testWidgets('only one section is open at a time on a wide window', (tester) async {
+    await pump(tester, songs: [two]);
+    await tester.tap(find.text('Two parts'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bars-plus-0')), findsNothing, reason: 'closed by default');
+    await openRow(tester, 0);
+    expect(find.byKey(const Key('bars-plus-0')), findsOneWidget);
+    await openRow(tester, 1);
+    expect(find.byKey(const Key('bars-plus-1')), findsOneWidget);
+    expect(find.byKey(const Key('bars-plus-0')), findsNothing);
+    await openRow(tester, 1);
+    expect(find.byKey(const Key('bars-plus-1')), findsNothing, reason: 'tap again to close');
+  });
+
+  testWidgets('gradual tempo change shows its end tempo only while switched on', (tester) async {
     final h = await pump(tester, songs: [two]);
     await tester.tap(find.text('Two parts'));
     await tester.pumpAndSettle();
+    await openRow(tester, 1);
+    expect(find.byKey(const Key('end-plus-1')), findsNothing, reason: 'no end tempo while steady');
+    expect(find.text('Ends at'), findsNothing);
 
     final ramp = find.byKey(const Key('ramp-1'));
     await tester.ensureVisible(ramp);
@@ -88,69 +143,139 @@ void main() {
     var s = (await h.saved()).single.sections[1];
     expect(s.isRamp, isTrue);
     expect(s.bpmEnd, 140);
-    expect(find.text('Tempo from'), findsOneWidget);
+    expect(find.text('Ends at'), findsOneWidget);
+    expect(find.text('Tempo at the start'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('end-plus-1')));
+    await tester.pump();
+    expect((await h.saved()).single.sections[1].bpmEnd, 141);
+
     await tester.tap(ramp); // off again
     await tester.pumpAndSettle();
     s = (await h.saved()).single.sections[1];
     expect(s.isRamp, isFalse);
+    expect(find.byKey(const Key('end-plus-1')), findsNothing);
+  });
 
-    // 7/8 gets 2+2+3
-    final den = find.byKey(const Key('den-1'));
-    await tester.ensureVisible(den);
-    await tester.tap(den);
+  testWidgets('meter: 7/8 starts straight; a grouping or Straight can be chosen', (tester) async {
+    final h = await pump(tester, songs: [two]);
+    await tester.tap(find.text('Two parts'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('8').last);
+    await openRow(tester, 1);
+    final meter = find.byKey(const Key('meter-1'));
+    await tester.ensureVisible(meter);
+    await tester.tap(meter);
     await tester.pumpAndSettle();
-    final num = find.byKey(const Key('num-1'));
-    await tester.tap(num);
+    expect(find.text('Time signature'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, '7/8'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('7').last);
-    await tester.pumpAndSettle();
-    s = (await h.saved()).single.sections[1];
+    var s = (await h.saved()).single.sections[1];
     expect((s.num, s.den), (7, 8));
     expect(s.groups, isEmpty, reason: 'straight by default');
-    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight-1'))).selected, isTrue);
-    // grouping is an option
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight'))).selected, isTrue);
     await tester.tap(find.text('2 + 2 + 3'));
     await tester.pumpAndSettle();
-    s = (await h.saved()).single.sections[1];
-    expect(s.groups, [2, 2, 3]);
-    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight-1'))).selected, isFalse);
-    // and Straight takes it away again
-    await tester.tap(find.byKey(const Key('group-straight-1')));
+    expect((await h.saved()).single.sections[1].groups, [2, 2, 3]);
+    await tester.tap(find.byKey(const Key('group-straight')));
     await tester.pumpAndSettle();
-    s = (await h.saved()).single.sections[1];
-    expect(s.groups, isEmpty);
+    expect((await h.saved()).single.sections[1].groups, isEmpty);
+    await tester.tap(find.byKey(const Key('sheet-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('4 bars · 120 BPM · 7/8'), findsOneWidget);
+    expect(find.text('Count-in 1'), findsOneWidget);
   });
 
-  testWidgets('a section can be set to announce a word, and cleared again', (tester) async {
+  testWidgets('subdivision, count-in and the announced word are chosen from lists', (tester) async {
     final h = await pump(tester, songs: [two]);
     await tester.tap(find.text('Two parts'));
     await tester.pumpAndSettle();
-    final dd = find.byKey(const Key('cue-1'));
-    await tester.ensureVisible(dd);
-    await tester.tap(dd);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chorus').last);
-    await tester.pumpAndSettle();
+    await openRow(tester, 1);
+
+    await pickChoice(tester, 'subdiv', 1, '3 per beat');
+    expect((await h.saved()).single.sections[1].subdiv, 3);
+    await pickChoice(tester, 'countin', 1, '2 bars');
+    expect((await h.saved()).single.sections[1].countInBars, 2);
+    await pickChoice(tester, 'cue', 1, 'Chorus');
     expect((await h.saved()).single.sections[1].cue, CueWord.chorus);
-
-    await tester.tap(find.byKey(const Key('cue-1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nothing').last);
-    await tester.pumpAndSettle();
+    expect(find.text('Chorus'), findsWidgets);
+    await pickChoice(tester, 'cue', 1, 'Nothing');
     expect((await h.saved()).single.sections[1].cue, isNull);
+    // the choice that is current is marked
+    await tester.tap(find.byKey(const Key('countin-1')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(find.byKey(const Key('choice-2 bars'))).selected, isTrue);
+    await tester.tap(find.byKey(const Key('choice-None')));
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections[1].countInBars, 0);
   });
 
-  testWidgets('count-in per section can be changed', (tester) async {
+  testWidgets('phone: tapping a section opens a sheet with large controls', (tester) async {
+    final h = await pump(tester, size: const Size(390, 844), songs: [two]);
+    await tester.tap(find.text('Two parts'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bars-plus-0')), findsNothing, reason: 'nothing inline on a phone');
+
+    await openRow(tester, 1);
+    expect(find.text('Section 2'), findsWidgets);
+    expect(find.byKey(const Key('section-name')), findsOneWidget);
+    for (final label in ['Bars', 'Tempo', 'Gradual tempo change', 'Meter', 'Subdivision', 'Count-in', 'Voice announces']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    await tester.tap(find.byKey(const Key('bars-plus-1')));
+    await tester.pump();
+    expect((await h.saved()).single.sections[1].bars, 5);
+    await tester.enterText(find.byKey(const Key('section-name')), 'Hook');
+    await tester.pump();
+    expect((await h.saved()).single.sections[1].name, 'Hook');
+
+    // nested sheets sit on top, and the form behind them stays in step
+    await pickChoice(tester, 'countin', 1, '4 bars');
+    expect(find.text('4 bars'), findsWidgets);
+    await tester.tap(find.byKey(const Key('sheet-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hook'), findsOneWidget);
+    expect(find.text('5 bars · 120 BPM · 4/4'), findsOneWidget);
+    expect(find.text('Count-in 4'), findsOneWidget);
+  });
+
+  testWidgets('phone: the sheet can delete its section, after asking', (tester) async {
+    final h = await pump(tester, size: const Size(390, 844), songs: [two]);
+    await tester.tap(find.text('Two parts'));
+    await tester.pumpAndSettle();
+    await openRow(tester, 1);
+    await tester.tap(find.byKey(const Key('sheet-delete-section')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete section?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections.length, 2);
+
+    await openRow(tester, 1);
+    await tester.tap(find.byKey(const Key('sheet-delete-section')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections.map((e) => e.name), ['Verse']);
+  });
+
+  testWidgets('deleting from the row menu asks first', (tester) async {
     final h = await pump(tester, songs: [two]);
     await tester.tap(find.text('Two parts'));
     await tester.pumpAndSettle();
-    final chip = find.byKey(const Key('countin-0-2'));
-    await tester.ensureVisible(chip);
-    await tester.tap(chip);
-    await tester.pump();
-    expect((await h.saved()).single.sections[0].countInBars, 2);
+    await tester.tap(find.byTooltip('Section options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete section'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete section?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections.length, 2);
+    await tester.tap(find.byTooltip('Section options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete section'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect((await h.saved()).single.sections.map((e) => e.name), ['Chorus']);
   });
 
   testWidgets('sections can be reordered by dragging the handle', (tester) async {

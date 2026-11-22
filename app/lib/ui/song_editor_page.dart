@@ -1,17 +1,15 @@
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
-import '../engine/models.dart' show CueWord;
+import '../export/song_exporter.dart';
 import '../songs/song.dart';
-import '../state/meter.dart';
 import '../state/metronome_controller.dart';
 import '../state/songs_controller.dart';
-import '../export/song_exporter.dart';
-import 'export_page.dart';
-import 'hold_repeat_button.dart';
-import 'number_dialog.dart';
-import 'section_strip.dart';
 import '../theme/app_theme.dart';
+import 'breakpoints.dart';
+import 'export_page.dart';
+import 'section_form.dart';
+import 'section_strip.dart';
+import 'settings_sheet.dart';
 
 /// Edit one song: name, repeat, and an ordered list of sections.
 class SongEditorPage extends StatefulWidget {
@@ -21,7 +19,15 @@ class SongEditorPage extends StatefulWidget {
     required this.songs,
     required this.metronome,
     required this.exporter,
+    this.embedded = false,
+    this.onDeleted,
   });
+
+  /// Inside the Songs screen's right-hand pane: no app bar, no back navigation.
+  final bool embedded;
+
+  /// Called after the song was deleted from an embedded editor.
+  final VoidCallback? onDeleted;
 
   final SongExporter exporter;
   final String songId;
@@ -36,6 +42,9 @@ class _SongEditorPageState extends State<SongEditorPage> {
   late final TextEditingController _name;
   final List<Key> _keys = [];
   int _keySeed = 0;
+
+  /// Wide windows: the section whose settings are open inline.
+  Key? _openKey;
 
   Song? get _song => widget.songs.byId(widget.songId);
 
@@ -83,8 +92,78 @@ class _SongEditorPageState extends State<SongEditorPage> {
 
   void _delete(int i) {
     final list = [..._song!.sections]..removeAt(i);
+    if (_openKey == _keys[i]) _openKey = null;
     _keys.removeAt(i);
     _setSections(list);
+  }
+
+  Future<void> _confirmDeleteSection(int i) async {
+    final name = _song!.sections[i].name.isEmpty ? 'Section ${i + 1}' : _song!.sections[i].name;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete section?'),
+        content: Text('"$name" will be removed from this song.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      _delete(i);
+    }
+    return;
+  }
+
+  SongSection _readSection(int i) => _song!.sections[i];
+
+  /// Phones: a sheet with one large control per line.
+  void _openSectionSheet(int i) {
+    final key = _keys[i];
+    showSettingsSheet(
+      context,
+      title: 'Section ${i + 1}',
+      listenable: widget.songs,
+      leading: CircleAvatar(
+        radius: 14,
+        backgroundColor: Palette.section(i),
+        foregroundColor: Palette.background,
+        child: Text('${i + 1}', style: const TextStyle(fontSize: 13)),
+      ),
+      trailing: IconButton(
+        key: const Key('sheet-delete-section'),
+        tooltip: 'Delete section',
+        icon: const Icon(Icons.delete_outline),
+        onPressed: () async {
+          Navigator.of(context).pop();
+          final idx = _keys.indexOf(key);
+          if (idx >= 0) await _confirmDeleteSection(idx);
+        },
+      ),
+      body: (ctx) {
+        final idx = _keys.indexOf(key);
+        if (idx < 0) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(
+              key: const Key('section-name'),
+              initialValue: _readSection(idx).name,
+              onChanged: (v) => _updateSection(idx, _readSection(idx).copyWith(name: v)),
+              decoration: const InputDecoration(labelText: 'Name', hintText: 'For example Verse'),
+            ),
+            const SizedBox(height: 8),
+            SectionForm(
+              index: idx,
+              listenable: widget.songs,
+              read: () => _readSection(_keys.indexOf(key)),
+              write: (s) => _updateSection(_keys.indexOf(key), s),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _reorder(int oldIndex, int newIndex) {
@@ -111,7 +190,11 @@ class _SongEditorPageState extends State<SongEditorPage> {
     if (ok != true || !mounted) return;
     if (widget.metronome.activeSong?.id == song.id) widget.metronome.stop();
     widget.songs.delete(song.id);
-    Navigator.of(context).pop();
+    if (widget.embedded) {
+      widget.onDeleted?.call();
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   String _positionText(Song song) {
@@ -141,29 +224,29 @@ class _SongEditorPageState extends State<SongEditorPage> {
         final t = Theme.of(context);
         final activeSection = playing ? m.position.section : -1;
 
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Edit song'),
-            actions: [
-              IconButton(
-                key: const Key('export-song'),
-                tooltip: 'Export…',
-                onPressed: song.sections.isEmpty
-                    ? null
-                    : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => ExportPage(
-                              song: song, metronome: widget.metronome, exporter: widget.exporter),
-                        )),
-                icon: const Icon(Icons.file_download_outlined),
-              ),
-              IconButton(
-                key: const Key('delete-song'),
-                tooltip: 'Delete song',
-                onPressed: _confirmDelete,
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
+        final actions = <Widget>[
+          IconButton(
+            key: const Key('export-song'),
+            tooltip: 'Export…',
+            onPressed: song.sections.isEmpty
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => ExportPage(
+                          song: song, metronome: widget.metronome, exporter: widget.exporter),
+                    )),
+            icon: const Icon(Icons.file_download_outlined),
           ),
+          IconButton(
+            key: const Key('delete-song'),
+            tooltip: 'Delete song',
+            onPressed: _confirmDelete,
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ];
+
+        return Scaffold(
+          backgroundColor: widget.embedded ? Colors.transparent : null,
+          appBar: widget.embedded ? null : AppBar(title: const Text('Edit song'), actions: actions),
           bottomNavigationBar: Material(
             color: t.colorScheme.surfaceContainerLowest,
             child: SafeArea(
@@ -209,6 +292,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
                   child: _Header(
                     song: song,
                     activeSection: activeSection,
+                    actions: widget.embedded ? actions : const [],
                     nameController: _name,
                     onName: (v) => widget.songs.update(song.copyWith(name: v)),
                     onLoop: (v) => widget.songs.update(song.copyWith(loop: v)),
@@ -224,18 +308,49 @@ class _SongEditorPageState extends State<SongEditorPage> {
                   ),
                 ),
                 itemCount: song.sections.length,
-                itemBuilder: (context, i) => Padding(
-                  key: _keys[i],
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _SectionCard(
-                    index: i,
-                    section: song.sections[i],
-                    active: i == activeSection,
-                    onChanged: (s) => _updateSection(i, s),
-                    onDuplicate: () => _duplicate(i),
-                    onDelete: () => _delete(i),
-                  ),
-                ),
+                itemBuilder: (context, i) {
+                  final wide = MediaQuery.sizeOf(context).width >= phoneBreakpoint;
+                  final open = wide && _openKey == _keys[i];
+                  return Padding(
+                    key: _keys[i],
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _SectionRow(
+                      index: i,
+                      section: song.sections[i],
+                      active: i == activeSection,
+                      expanded: open,
+                      form: open
+                          ? Column(
+                              children: [
+                                TextFormField(
+                                  key: Key('section-name-$i'),
+                                  initialValue: song.sections[i].name,
+                                  onChanged: (v) => _updateSection(i, _readSection(i).copyWith(name: v)),
+                                  decoration: const InputDecoration(
+                                      labelText: 'Name', hintText: 'For example Verse'),
+                                ),
+                                const SizedBox(height: 4),
+                                SectionForm(
+                                  index: i,
+                                  listenable: widget.songs,
+                                  read: () => _readSection(i),
+                                  write: (s) => _updateSection(i, s),
+                                ),
+                              ],
+                            )
+                          : null,
+                      onTap: () {
+                        if (wide) {
+                          setState(() => _openKey = open ? null : _keys[i]);
+                        } else {
+                          _openSectionSheet(i);
+                        }
+                      },
+                      onDuplicate: () => _duplicate(i),
+                      onDelete: () => _confirmDeleteSection(i),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -249,6 +364,7 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.song,
     required this.activeSection,
+    required this.actions,
     required this.nameController,
     required this.onName,
     required this.onLoop,
@@ -256,6 +372,7 @@ class _Header extends StatelessWidget {
 
   final Song song;
   final int activeSection;
+  final List<Widget> actions;
   final TextEditingController nameController;
   final ValueChanged<String> onName;
   final ValueChanged<bool> onLoop;
@@ -266,12 +383,19 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          key: const Key('song-name'),
-          controller: nameController,
-          onChanged: onName,
-          style: t.textTheme.headlineSmall,
-          decoration: const InputDecoration(labelText: 'Song name'),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('song-name'),
+                controller: nameController,
+                onChanged: onName,
+                style: t.textTheme.headlineSmall,
+                decoration: const InputDecoration(labelText: 'Song name'),
+              ),
+            ),
+            ...actions,
+          ],
         ),
         const SizedBox(height: 14),
         SectionStrip(song: song, height: 30, showNumbers: true, activeIndex: activeSection),
@@ -291,12 +415,28 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({
+/// First line of a row: bars, tempo and meter.
+String _sectionSummary(SongSection s) {
+  final tempo = s.isRamp ? '${s.bpmStart.round()} to ${s.bpmEnd.round()} BPM' : '${s.bpmStart.round()} BPM';
+  return '${s.bars} bars · $tempo · ${meterText(s)}';
+}
+
+/// Second line, only when there is something to say: count-in, subdivision, voice.
+String _sectionExtras(SongSection s) => [
+      if (s.countInBars > 0) 'Count-in ${s.countInBars}',
+      if (s.subdiv > 1) '${s.subdiv} per beat',
+      if (s.cue != null) 'Says ${s.cue!.label}',
+    ].join(' · ');
+
+/// One section as a simple row; tap to edit (a sheet on phones, inline when wide).
+class _SectionRow extends StatelessWidget {
+  const _SectionRow({
     required this.index,
     required this.section,
     required this.active,
-    required this.onChanged,
+    required this.expanded,
+    required this.form,
+    required this.onTap,
     required this.onDuplicate,
     required this.onDelete,
   });
@@ -304,320 +444,90 @@ class _SectionCard extends StatelessWidget {
   final int index;
   final SongSection section;
   final bool active;
-  final ValueChanged<SongSection> onChanged;
+  final bool expanded;
+  final Widget? form;
+  final VoidCallback onTap;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
-
-  void _setTempo(double bpm) => onChanged(
-      section.isRamp ? section.copyWith(bpmStart: bpm) : section.copyWith(bpmStart: bpm, bpmEnd: bpm));
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final cs = t.colorScheme;
-    final s = section;
-    final options = groupingOptions(s.num, s.den);
-
+    final color = Palette.section(index);
+    final name = section.name.isEmpty ? 'Section ${index + 1}' : section.name;
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: active ? cs.primary : cs.outlineVariant, width: active ? 1.5 : 1),
+        side: BorderSide(
+            color: active ? cs.primary : (expanded ? color : cs.outlineVariant),
+            width: active || expanded ? 1.5 : 1),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ReorderableDragStartListener(
-                  index: index,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Icon(Icons.drag_indicator, color: cs.outline),
-                  ),
-                ),
-                CircleAvatar(
-                  radius: 13,
-                  backgroundColor: Palette.section(index),
-                  foregroundColor: Palette.background,
-                  child: Text('${index + 1}', style: const TextStyle(fontSize: 13)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    initialValue: s.name,
-                    onChanged: (v) => onChanged(s.copyWith(name: v)),
-                    decoration: InputDecoration(
-                      hintText: 'Section ${index + 1}',
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                    style: t.textTheme.titleMedium,
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Section options',
-                  onSelected: (v) => v == 'dup' ? onDuplicate() : onDelete(),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'dup', child: Text('Duplicate section')),
-                    PopupMenuItem(value: 'del', child: Text('Delete section')),
-                  ],
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        children: [
+          InkWell(
+            key: Key('section-row-$index'),
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Row(
                 children: [
-                  Wrap(
-                    spacing: 20,
-                    runSpacing: 14,
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    children: [
-                      _Stepper(
-                        label: 'Bars',
-                        value: '${s.bars}',
-                        unit: 'bars',
-                        minusKey: Key('bars-minus-$index'),
-                        plusKey: Key('bars-plus-$index'),
-                        onMinus: () => onChanged(s.copyWith(bars: s.bars - 1)),
-                        onPlus: () => onChanged(s.copyWith(bars: s.bars + 1)),
-                        onTapValue: (ctx) async {
-                          final v = await showNumberDialog(ctx,
-                              title: 'Number of bars', initial: s.bars, min: 1, max: maxBars);
-                          if (v != null) onChanged(s.copyWith(bars: v));
-                        },
-                      ),
-                      _Stepper(
-                        label: s.isRamp ? 'Tempo from' : 'Tempo',
-                        value: '${s.bpmStart.round()}',
-                        unit: 'BPM',
-                        minusKey: Key('bpm-minus-$index'),
-                        plusKey: Key('bpm-plus-$index'),
-                        onMinus: () => _setTempo(s.bpmStart - 1),
-                        onPlus: () => _setTempo(s.bpmStart + 1),
-                        onTapValue: (ctx) async {
-                          final v = await showNumberDialog(ctx,
-                              title: 'Tempo',
-                              initial: s.bpmStart.round(),
-                              min: minSongBpm.round(),
-                              max: maxSongBpm.round(),
-                              suffix: 'BPM');
-                          if (v != null) _setTempo(v.toDouble());
-                        },
-                      ),
-                      if (s.isRamp)
-                        _Stepper(
-                          label: 'to',
-                          value: '${s.bpmEnd.round()}',
-                          unit: 'BPM',
-                          onMinus: () => onChanged(s.copyWith(bpmEnd: s.bpmEnd - 1)),
-                          onPlus: () => onChanged(s.copyWith(bpmEnd: s.bpmEnd + 1)),
-                          onTapValue: (ctx) async {
-                            final v = await showNumberDialog(ctx,
-                                title: 'End tempo',
-                                initial: s.bpmEnd.round(),
-                                min: minSongBpm.round(),
-                                max: maxSongBpm.round(),
-                                suffix: 'BPM');
-                            if (v != null) onChanged(s.copyWith(bpmEnd: v.toDouble()));
-                          },
-                        ),
-                      FilterChip(
-                        key: Key('ramp-$index'),
-                        label: const Text('Gradual change'),
-                        selected: s.isRamp,
-                        onSelected: (on) => onChanged(on
-                            ? s.copyWith(
-                                bpmEnd: s.bpmStart + 20 <= maxSongBpm
-                                    ? s.bpmStart + 20
-                                    : s.bpmStart - 20)
-                            : s.copyWith(bpmEnd: s.bpmStart)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('Meter', style: t.textTheme.labelLarge),
-                      DropdownButton<int>(
-                        key: Key('num-$index'),
-                        value: s.num,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (var n = 1; n <= 16; n++) DropdownMenuItem(value: n, child: Text('$n')),
-                        ],
-                        onChanged: (n) => n == null ? null : onChanged(s.withMeter(n, s.den)),
-                      ),
-                      const Text('/'),
-                      DropdownButton<int>(
-                        key: Key('den-$index'),
-                        value: s.den,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final d in allowedDenominators)
-                            DropdownMenuItem(value: d, child: Text('$d')),
-                        ],
-                        onChanged: (d) => d == null ? null : onChanged(s.withMeter(s.num, d)),
-                      ),
-                    ],
-                  ),
-                  if (options.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        ChoiceChip(
-                          key: Key('group-straight-$index'),
-                          label: const Text('Straight'),
-                          selected: s.groups.isEmpty,
-                          onSelected: (_) => onChanged(s.copyWith(groups: const <int>[])),
-                        ),
-                        for (final g in options)
-                          ChoiceChip(
-                            label: Text(groupingLabel(g)),
-                            selected: listEquals(g, s.groups),
-                            onSelected: (_) => onChanged(s.copyWith(groups: g)),
-                          ),
-                      ],
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      child: Icon(Icons.drag_indicator, color: cs.outline),
                     ),
-                  ],
-                  const SizedBox(height: 14),
-                  Text('Subdivision', style: t.textTheme.labelLarge),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (final (n, label) in const [(1, 'Off'), (2, '2'), (3, '3'), (4, '4'), (6, '6')])
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: s.subdiv == n,
-                          onSelected: (_) => onChanged(s.copyWith(subdiv: n)),
-                        ),
-                    ],
                   ),
-                  const SizedBox(height: 14),
-                  Text('Count-in before this section', style: t.textTheme.labelLarge),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (final (n, label) in const [(0, 'None'), (1, '1 bar'), (2, '2 bars'), (4, '4 bars')])
-                        ChoiceChip(
-                          key: Key('countin-$index-$n'),
-                          label: Text(label),
-                          selected: s.countInBars == n,
-                          onSelected: (_) => onChanged(s.copyWith(countInBars: n)),
-                        ),
-                    ],
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: color,
+                    foregroundColor: Palette.background,
+                    child: Text('${index + 1}', style: const TextStyle(fontSize: 13)),
                   ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Tooltip(
-                        message: 'Spoken during the last two beats before this section starts',
-                        child: Text('Voice announces', style: t.textTheme.labelLarge),
-                      ),
-                      DropdownButton<CueWord?>(
-                        key: Key('cue-$index'),
-                        value: s.cue,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          const DropdownMenuItem<CueWord?>(value: null, child: Text('Nothing')),
-                          for (final w in CueWord.values)
-                            DropdownMenuItem<CueWord?>(value: w, child: Text(w.label)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium),
+                          const SizedBox(height: 2),
+                          Text(_sectionSummary(section),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                          if (_sectionExtras(section).isNotEmpty)
+                            Text(_sectionExtras(section),
+                                key: Key('section-extras-$index'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.textTheme.bodySmall?.copyWith(color: cs.primary)),
                         ],
-                        onChanged: (w) =>
-                            onChanged(w == null ? s.copyWith(clearCue: true) : s.copyWith(cue: w)),
                       ),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Section options',
+                    onSelected: (v) => v == 'dup' ? onDuplicate() : onDelete(),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'dup', child: Text('Duplicate section')),
+                      PopupMenuItem(value: 'del', child: Text('Delete section')),
                     ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(expanded ? Icons.expand_less : Icons.chevron_right, color: cs.outline),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          if (form != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: form),
+        ],
       ),
-    );
-  }
-}
-
-class _Stepper extends StatelessWidget {
-  const _Stepper({
-    required this.label,
-    required this.value,
-    required this.onMinus,
-    required this.onPlus,
-    required this.onTapValue,
-    this.unit,
-    this.minusKey,
-    this.plusKey,
-  });
-
-  final String label;
-  final String value;
-  final String? unit;
-  final VoidCallback onMinus;
-  final VoidCallback onPlus;
-  final Future<void> Function(BuildContext context) onTapValue;
-  final Key? minusKey;
-  final Key? plusKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: t.textTheme.labelLarge),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            KeyedSubtree(
-              key: minusKey,
-              child: HoldRepeatButton(
-                  icon: Icons.remove, label: '$label less', size: 40, onStep: onMinus),
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => onTapValue(context),
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 58),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                alignment: Alignment.center,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(value, style: t.textTheme.titleLarge),
-                    if (unit != null)
-                      Text(unit!,
-                          style: t.textTheme.labelSmall
-                              ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-            ),
-            KeyedSubtree(
-              key: plusKey,
-              child: HoldRepeatButton(
-                  icon: Icons.add, label: '$label more', size: 40, onStep: onPlus),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

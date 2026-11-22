@@ -6,10 +6,12 @@ import '../state/songs_controller.dart';
 import 'section_strip.dart';
 import '../export/song_exporter.dart';
 import 'export_page.dart';
+import 'breakpoints.dart';
 import 'song_editor_page.dart';
 
-/// The list of songs: create, open, play, duplicate, delete.
-class SongsPage extends StatelessWidget {
+/// Songs: a list to create, play, duplicate and delete from. On a phone, tapping a
+/// song opens its editor; on a wide window the editor sits beside the list.
+class SongsPage extends StatefulWidget {
   const SongsPage({
     super.key,
     required this.songs,
@@ -20,16 +22,33 @@ class SongsPage extends StatelessWidget {
   final SongsController songs;
   final MetronomeController metronome;
 
-  void _open(BuildContext context, Song song) {
+  @override
+  State<SongsPage> createState() => _SongsPageState();
+}
+
+class _SongsPageState extends State<SongsPage> {
+  String? _selectedId;
+
+  SongsController get songs => widget.songs;
+  MetronomeController get metronome => widget.metronome;
+
+  void _open(BuildContext context, Song song, {required bool wide}) {
+    if (wide) {
+      setState(() => _selectedId = song.id);
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SongEditorPage(
-          songId: song.id, songs: songs, metronome: metronome, exporter: exporter),
+          songId: song.id, songs: songs, metronome: metronome, exporter: widget.exporter),
     ));
   }
 
+  void _create(BuildContext context, {required bool wide}) =>
+      _open(context, songs.create(), wide: wide);
+
   void _export(BuildContext context, Song song) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ExportPage(song: song, metronome: metronome, exporter: exporter),
+      builder: (_) => ExportPage(song: song, metronome: metronome, exporter: widget.exporter),
     ));
   }
 
@@ -47,62 +66,135 @@ class SongsPage extends StatelessWidget {
     );
     if (ok == true) {
       if (metronome.activeSong?.id == song.id) metronome.stop();
+      if (_selectedId == song.id) setState(() => _selectedId = null);
       songs.delete(song.id);
     }
   }
+
+  List<Widget> _tiles(BuildContext context, {required bool wide}) => [
+        for (final s in songs.songs) ...[
+          _SongTile(
+            song: s,
+            selected: wide && _selectedId == s.id,
+            playing: metronome.activeSong?.id == s.id,
+            onOpen: () => _open(context, s, wide: wide),
+            onPlay: () => metronome.activeSong?.id == s.id ? metronome.stop() : metronome.playSong(s),
+            onDuplicate: () => songs.duplicate(s.id),
+            onExport: () => _export(context, s),
+            onDelete: () => _confirmDelete(context, s),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ];
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([songs, metronome]),
-      builder: (context, _) {
+      builder: (context, _) => LayoutBuilder(builder: (context, box) {
+        // Follows the window, like the side rail does, not the (rail-reduced) content width.
+        final wide = MediaQuery.sizeOf(context).width >= twoColumnBreakpoint;
+        if (!songs.loaded) return const Center(child: CircularProgressIndicator());
+
+        if (wide) {
+          if (_selectedId != null && songs.byId(_selectedId!) == null) _selectedId = null;
+          return Row(
+            children: [
+              SizedBox(
+                width: 340,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('Songs', style: t.textTheme.headlineMedium)),
+                          FilledButton.icon(
+                            key: const Key('new-song'),
+                            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                            onPressed: () => _create(context, wide: true),
+                            icon: const Icon(Icons.add),
+                            label: const Text('New'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: songs.songs.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text('No songs yet. Create one to get started.',
+                                  style: t.textTheme.bodyMedium
+                                      ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              children: _tiles(context, wide: true),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: _selectedId == null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.queue_music, size: 48, color: t.colorScheme.outline),
+                            const SizedBox(height: 12),
+                            Text('Select a song to edit it',
+                                key: const Key('no-selection'), style: t.textTheme.titleMedium),
+                          ],
+                        ),
+                      )
+                    : SongEditorPage(
+                        key: ValueKey('editor-$_selectedId'),
+                        songId: _selectedId!,
+                        songs: songs,
+                        metronome: metronome,
+                        exporter: widget.exporter,
+                        embedded: true,
+                        onDeleted: () => setState(() => _selectedId = null),
+                      ),
+              ),
+            ],
+          );
+        }
+
         return Scaffold(
           backgroundColor: Colors.transparent,
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           floatingActionButton: FloatingActionButton.extended(
             key: const Key('new-song'),
             heroTag: null,
-            onPressed: () => _open(context, songs.create()),
+            onPressed: () => _create(context, wide: false),
             icon: const Icon(Icons.add),
             label: const Text('New song'),
           ),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: !songs.loaded
-                  ? const Center(child: CircularProgressIndicator())
-                  : songs.songs.isEmpty
-                      ? _Empty(onCreate: () => _open(context, songs.create()))
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                          children: [
-                            Text('Songs', style: t.textTheme.headlineMedium),
-                            const SizedBox(height: 4),
-                            Text('Sections with their own tempo, meter, bars and count-in.',
-                                style: t.textTheme.bodyMedium
-                                    ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                            const SizedBox(height: 16),
-                            for (final s in songs.songs) ...[
-                              _SongTile(
-                                song: s,
-                                playing: metronome.activeSong?.id == s.id,
-                                onOpen: () => _open(context, s),
-                                onPlay: () => metronome.activeSong?.id == s.id
-                                    ? metronome.stop()
-                                    : metronome.playSong(s),
-                                onDuplicate: () => songs.duplicate(s.id),
-                                onExport: () => _export(context, s),
-                                onDelete: () => _confirmDelete(context, s),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                          ],
-                        ),
+              child: songs.songs.isEmpty
+                  ? _Empty(onCreate: () => _create(context, wide: false))
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                      children: [
+                        Text('Songs', style: t.textTheme.headlineMedium),
+                        const SizedBox(height: 4),
+                        Text('Sections with their own tempo, meter, bars and count-in.',
+                            style: t.textTheme.bodyMedium
+                                ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                        const SizedBox(height: 16),
+                        ..._tiles(context, wide: false),
+                      ],
+                    ),
             ),
           ),
         );
-      },
+      }),
     );
   }
 }
@@ -145,6 +237,7 @@ class _Empty extends StatelessWidget {
 class _SongTile extends StatelessWidget {
   const _SongTile({
     required this.song,
+    required this.selected,
     required this.playing,
     required this.onOpen,
     required this.onPlay,
@@ -155,6 +248,7 @@ class _SongTile extends StatelessWidget {
 
   final VoidCallback onExport;
   final Song song;
+  final bool selected;
   final bool playing;
   final VoidCallback onOpen;
   final VoidCallback onPlay;
@@ -168,61 +262,62 @@ class _SongTile extends StatelessWidget {
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: playing ? cs.primary : cs.outlineVariant, width: playing ? 1.5 : 1),
+        side: BorderSide(
+            color: playing || selected ? cs.primary : cs.outlineVariant,
+            width: playing || selected ? 1.5 : 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 4, 12),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(song.name.isEmpty ? 'Untitled' : song.name,
+              // title and buttons on one line, so the summary below gets the full width
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(song.name.isEmpty ? 'Untitled' : song.name,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      song.sections.isEmpty
-                          ? song.summary
-                          : '${song.summary} · ${formatDuration(song.duration)}',
-                      style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton.filledTonal(
-                key: Key('play-${song.id}'),
-                tooltip: playing ? 'Stop' : 'Play ${song.name}',
-                onPressed: song.sections.isEmpty ? null : onPlay,
-                icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'More',
-                onSelected: (v) => switch (v) {
-                  'dup' => onDuplicate(),
-                  'exp' => onExport(),
-                  _ => onDelete(),
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'exp', child: Text('Export…')),
-                  PopupMenuItem(value: 'dup', child: Text('Duplicate')),
-                  PopupMenuItem(value: 'del', child: Text('Delete')),
+                  ),
+                  IconButton.filledTonal(
+                    key: Key('play-${song.id}'),
+                    tooltip: playing ? 'Stop' : 'Play ${song.name}',
+                    onPressed: song.sections.isEmpty ? null : onPlay,
+                    icon: Icon(playing ? Icons.stop : Icons.play_arrow),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'More',
+                    onSelected: (v) => switch (v) {
+                      'dup' => onDuplicate(),
+                      'exp' => onExport(),
+                      _ => onDelete(),
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'exp', child: Text('Export…')),
+                      PopupMenuItem(value: 'dup', child: Text('Duplicate')),
+                      PopupMenuItem(value: 'del', child: Text('Delete')),
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
-          if (song.sections.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: SectionStrip(song: song, height: 8),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(
+                  song.sections.isEmpty
+                      ? song.summary
+                      : '${song.summary} · ${formatDuration(song.duration)}',
+                  style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+              if (song.sections.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: SectionStrip(song: song, height: 8),
+                ),
+              ],
             ],
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../export/song_exporter.dart';
 import '../state/metronome_controller.dart';
 import '../state/songs_controller.dart';
+import 'breakpoints.dart';
 import 'metronome_page.dart';
 import 'placeholder_page.dart';
 import 'songs_page.dart';
@@ -40,30 +41,51 @@ class _HomeShellState extends State<HomeShell> {
       ),
       SoundsPage(controller: widget.controller),
     ];
-    return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _index, children: pages)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.timer_outlined),
-              selectedIcon: Icon(Icons.timer),
-              label: 'Metronome'),
-          NavigationDestination(
-              icon: Icon(Icons.queue_music_outlined),
-              selectedIcon: Icon(Icons.queue_music),
-              label: 'Songs'),
-          NavigationDestination(
-              icon: Icon(Icons.playlist_play_outlined),
-              selectedIcon: Icon(Icons.playlist_play),
-              label: 'Playlists'),
-          NavigationDestination(
-              icon: Icon(Icons.graphic_eq),
-              selectedIcon: Icon(Icons.graphic_eq),
-              label: 'Sounds'),
-        ],
-      ),
-    );
+    const destinations = [
+      (Icons.timer_outlined, Icons.timer, 'Metronome'),
+      (Icons.queue_music_outlined, Icons.queue_music, 'Songs'),
+      (Icons.playlist_play_outlined, Icons.playlist_play, 'Playlists'),
+      (Icons.graphic_eq, Icons.graphic_eq, 'Sounds'),
+    ];
+    final body = IndexedStack(index: _index, children: pages);
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth >= twoColumnBreakpoint) {
+        // Windows and tablets: navigation on the left, content beside it.
+        return Scaffold(
+          body: SafeArea(
+            child: Row(
+              children: [
+                NavigationRail(
+                  key: const Key('nav-rail'),
+                  selectedIndex: _index,
+                  onDestinationSelected: (i) => setState(() => _index = i),
+                  labelType: NavigationRailLabelType.all,
+                  minWidth: 80,
+                  destinations: [
+                    for (final (icon, selected, label) in destinations)
+                      NavigationRailDestination(
+                          icon: Icon(icon), selectedIcon: Icon(selected), label: Text(label)),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: body),
+              ],
+            ),
+          ),
+        );
+      }
+      return Scaffold(
+        body: SafeArea(child: body),
+        bottomNavigationBar: NavigationBar(
+          key: const Key('nav-bar'),
+          selectedIndex: _index,
+          onDestinationSelected: (i) => setState(() => _index = i),
+          destinations: [
+            for (final (icon, selected, label) in destinations)
+              NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
+          ],
+        ),
+      );
+    });
   }
 }

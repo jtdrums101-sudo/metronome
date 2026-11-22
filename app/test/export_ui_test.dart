@@ -28,7 +28,7 @@ class Rig {
 Future<Rig> open(
   WidgetTester tester, {
   Song song = two,
-  Size size = const Size(900, 2600),
+  Size size = const Size(800, 2600),
   bool voices = true,
   bool viaList = false,
 }) async {

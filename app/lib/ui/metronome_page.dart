@@ -1,18 +1,14 @@
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../engine/models.dart' show CueWord;
 import '../state/meter.dart';
 import '../state/metronome_controller.dart';
+import 'breakpoints.dart';
 import 'hold_repeat_button.dart';
+import 'meter_picker.dart';
+import 'settings_sheet.dart';
+import 'voice_settings.dart';
 import 'tempo_dial.dart';
-
-/// Below this width the phone layout (dial + settings tiles) is used.
-const phoneBreakpoint = 700.0;
-
-/// At least this wide the settings sit beside the tempo instead of below it.
-const twoColumnBreakpoint = 900.0;
 
 Future<void> editTempo(BuildContext context, MetronomeController controller) async {
   final text = TextEditingController(text: '${controller.bpm}');
@@ -181,23 +177,14 @@ class _PhoneBody extends StatelessWidget {
               _SettingTile(
                 key: const Key('tile-voice'),
                 label: 'Voice',
-                value: _voiceSummary(c),
-                onTap: () => _openSheet(context, c, 'Voice', (c) => _VoiceBody(controller: c)),
+                value: voiceSummary(c),
+                onTap: () => _openSheet(context, c, 'Voice', (c) => VoiceSettings(controller: c)),
               ),
           ],
         ),
       ],
     );
   }
-}
-
-String _voiceSummary(MetronomeController c) {
-  final counting = c.voiceEnabled;
-  final announcing = c.cuesEnabled && c.cuesAvailable;
-  if (counting && announcing) return 'Counting, sections';
-  if (counting) return 'Counting';
-  if (announcing) return 'Sections';
-  return 'Off';
 }
 
 class _SettingTile extends StatelessWidget {
@@ -252,40 +239,9 @@ Future<void> _openSheet(
   MetronomeController controller,
   String title,
   Widget Function(MetronomeController) body,
-) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (ctx) => ListenableBuilder(
-      listenable: controller,
-      builder: (ctx, _) {
-        final t = Theme.of(ctx);
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: t.textTheme.titleLarge),
-              const SizedBox(height: 16),
-              body(controller),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const Key('sheet-done'),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Done'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
+) =>
+    showSettingsSheet(context,
+        title: title, listenable: controller, body: (_) => body(controller));
 
 // ----------------------------------------------------------------- wide layout
 
@@ -490,89 +446,12 @@ class _SignatureBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final t = Theme.of(context);
-    final options = groupingOptions(c.num, c.den);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (n, d) in meterPresets)
-              ChoiceChip(
-                label: Text('$n/$d'),
-                selected: c.num == n && c.den == d,
-                onSelected: (_) => c.setSignature(n, d),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton.outlined(
-                  tooltip: 'Fewer beats',
-                  onPressed: c.num > 1 ? () => c.setNumerator(c.num - 1) : null,
-                  icon: const Icon(Icons.remove),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('${c.num} beats', style: t.textTheme.titleMedium),
-                ),
-                IconButton.outlined(
-                  tooltip: 'More beats',
-                  onPressed: c.num < 16 ? () => c.setNumerator(c.num + 1) : null,
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-            ),
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: [
-                for (final d in allowedDenominators) ButtonSegment(value: d, label: Text('$d')),
-              ],
-              selected: {c.den},
-              onSelectionChanged: (s) => c.setDenominator(s.first),
-            ),
-          ],
-        ),
-        if (options.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('Accents', style: t.textTheme.labelLarge),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                key: const Key('group-straight'),
-                label: const Text('Straight'),
-                selected: c.groups.isEmpty,
-                onSelected: (_) => c.setGroups(const []),
-              ),
-              for (final g in options)
-                ChoiceChip(
-                  label: Text(groupingLabel(g)),
-                  selected: listEquals(g, c.groups),
-                  onSelected: (_) => c.setGroups(g),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            c.groups.isEmpty
-                ? 'Only the first beat of the bar is accented.'
-                : 'The first beat is accented most; each group start a little less.',
-            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ],
+    return MeterPicker(
+      num: c.num,
+      den: c.den,
+      groups: c.groups,
+      onSignature: c.setSignature,
+      onGroups: c.setGroups,
     );
   }
 }
@@ -698,70 +577,5 @@ class _VoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _Card(title: 'Voice', child: _VoiceBody(controller: controller));
-}
-
-class _VoiceBody extends StatelessWidget {
-  const _VoiceBody({required this.controller});
-  final MetronomeController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    final active = c.voiceEnabled || (c.cuesEnabled && c.cuesAvailable);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (c.voiceAvailable)
-          SwitchListTile(
-            key: const Key('voice-switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Count the beats'),
-            subtitle: const Text('Says "one, two, three, four…" on every beat'),
-            value: c.voiceEnabled,
-            onChanged: c.setVoiceEnabled,
-          ),
-        if (c.cuesAvailable)
-          SwitchListTile(
-            key: const Key('cues-switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Announce song sections'),
-            subtitle: const Text('Says "chorus", "break", … just before a section starts'),
-            value: c.cuesEnabled,
-            onChanged: c.setCuesEnabled,
-          ),
-        Row(
-          children: [
-            const SizedBox(width: 64, child: Text('Volume')),
-            Expanded(
-              child: Slider(
-                key: const Key('voice-volume'),
-                value: c.voiceGain,
-                min: 0,
-                max: 1.5,
-                divisions: 30,
-                onChanged: active ? c.setVoiceGain : null,
-              ),
-            ),
-            IconButton.filledTonal(
-              key: const Key('voice-preview'),
-              tooltip: 'Hear the voice',
-              onPressed: !active
-                  ? null
-                  : (c.voiceEnabled ? c.previewVoice : () => c.previewCue(CueWord.chorus)),
-              icon: const Icon(Icons.record_voice_over),
-            ),
-          ],
-        ),
-        if (c.voiceAvailable)
-          SwitchListTile(
-            key: const Key('click-switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Play the click as well'),
-            value: !c.clickMuted,
-            onChanged: c.voiceEnabled ? (on) => c.setClickMuted(!on) : null,
-          ),
-      ],
-    );
-  }
+      _Card(title: 'Voice', child: VoiceSettings(controller: controller));
 }
