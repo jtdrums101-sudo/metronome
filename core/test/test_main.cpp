@@ -158,7 +158,9 @@ static void test_endless() {
   Player p = makeLogged(baseConfig({sec(0, 120, 4, 4)}));
   p.start();
   renderAll(p, SR * 3, 512);
-  CHECK(p.log().size() == 6, "got %zu", p.log().size());
+  size_t audible = 0;  // beats scheduled slightly ahead (look-ahead) don't count yet
+  for (auto& e : p.log()) if (e.frame < SR * 3) ++audible;
+  CHECK(audible == 6, "got %zu", audible);
   CHECK(!p.songDone(), "never ends");
 }
 
@@ -191,6 +193,78 @@ static int zeroCrossings(const std::vector<float>& v, int frames) {
   int n = 0;
   for (int i = 1; i < frames; ++i) if (v[2 * (i - 1)] < 0 && v[2 * i] >= 0) ++n;
   return n;
+}
+
+static std::shared_ptr<const Sample> tone(double hz, double sec_, double anchorMs = 0) {
+  auto s = std::make_shared<Sample>();
+  s->rate = SR; s->name = "tone"; s->anchorMs = anchorMs;
+  s->data.resize(size_t(sec_ * SR));
+  for (size_t i = 0; i < s->data.size(); ++i) s->data[i] = float(std::sin(6.283185307 * hz * i / SR));
+  return s;
+}
+
+static Config voiceConfig(std::vector<MetroSection> song) {
+  Config c = baseConfig(std::move(song));
+  c.sounds = {tone(1000, 0.05), tone(500, 0.2, 40.0), tone(600, 0.2, 40.0),
+              tone(700, 0.2, 40.0), tone(800, 0.2, 40.0)};  // 0 = click, 1..4 = words
+  for (auto& r : c.roles) r = {0, 0, 0, 1.0f};
+  c.voice.enabled = true;
+  for (int i = 0; i < 4; ++i) c.voice.words[i] = i + 1;
+  return c;
+}
+
+static void test_voice() {
+  std::printf("voice counting\n");
+  // 4/4 at 120 bpm (22050 frames/beat), 1 bar count-in + 1 bar
+  Player p(voiceConfig({sec(1, 120, 4, 4, 1, 1)}), SR);
+  p.enableEventLog(true);
+  p.start(); runToEnd(p);
+  auto& V = p.voiceLog();
+  CHECK(V.size() == 8, "got %zu word triggers", V.size());   // counts in the count-in too
+  const int64_t anchor = std::llround(0.040 * SR);          // 1764 frames early
+  for (size_t i = 0; i < V.size() && i < 8; ++i) {
+    CHECK(V[i].word == int(i % 4), "word %zu", i);
+    int64_t beat = int64_t(i) * 22050;
+    CHECK(V[i].startFrame == std::max<int64_t>(beat - anchor, 0), "word %zu starts %lld", i, (long long)V[i].startFrame);
+  }
+  CHECK(V[0].startFrame == 0, "first word cannot start before the song");
+  CHECK(V[1].startFrame == 22050 - anchor, "later words start early so the vowel lands on the beat");
+
+  // beat numbers beyond the configured words and subdivision ticks stay silent
+  Player q(voiceConfig({sec(1, 120, 6, 4, 2)}), SR);
+  q.enableEventLog(true);
+  q.start(); runToEnd(q);
+  CHECK(q.voiceLog().size() == 4, "words only for beats 1-4, only on beats: %zu", q.voiceLog().size());
+
+  // voice off => nothing spoken
+  Config off = voiceConfig({sec(1, 120, 4, 4)});
+  off.voice.enabled = false;
+  Player r(off, SR); r.enableEventLog(true); r.start(); runToEnd(r);
+  CHECK(r.voiceLog().empty(), "voice off");
+}
+
+static void test_voice_audio() {
+  std::printf("voice audio: mute click, early start, block invariance\n");
+  auto render = [&](bool muteClick, int block) {
+    Config c = voiceConfig({sec(1, 120, 4, 4)});
+    c.voice.muteClick = muteClick;
+    Player p(c, SR); p.start();
+    return renderAll(p, 22050 * 2, block);
+  };
+  auto ref = render(false, 4096);
+  CHECK(render(false, 64) == ref, "block size 64 differs");
+  CHECK(render(false, 333) == ref, "block size 333 differs");
+  CHECK(render(true, 777) == render(true, 4096), "muted click: block sizes differ");
+
+  auto maxIn = [](const std::vector<float>& v, int64_t a, int64_t b) {
+    float m = 0; for (int64_t i = a; i < b; ++i) m = std::max(m, std::fabs(v[2 * i])); return m;
+  };
+  auto muted = render(true, 4096);
+  // second beat at 22050; word 2 starts 1764 frames earlier and nothing else plays before it
+  CHECK(maxIn(muted, 22050 - 1764 - 2000, 22050 - 1764 - 10) < 1e-6f, "silence before the early word start");
+  CHECK(maxIn(muted, 22050 - 1764 + 5, 22050 - 1764 + 400) > 0.3f, "word 2 is audible from its early start");
+  // with the click on, the 1 kHz click is also present on the beat
+  CHECK(maxIn(ref, 22050, 22050 + 40) > maxIn(muted, 22050, 22050 + 40), "click adds on the beat");
 }
 
 static void test_pitch_and_decay() {
@@ -280,6 +354,8 @@ int main() {
   test_loop();
   test_endless();
   test_block_invariance();
+  test_voice();
+  test_voice_audio();
   test_pitch_and_decay();
   test_wav_export();
   demo();

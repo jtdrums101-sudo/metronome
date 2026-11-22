@@ -30,6 +30,7 @@ enum {
 };
 
 #define METRO_MAX_GROUPS 8
+#define METRO_VOICE_WORDS 16 /* spoken counts "one".."sixteen" */
 
 /* One section of a song. bpm is per denominator-note (6/8 @120 = 120 eighths/min). */
 typedef struct {
@@ -74,6 +75,19 @@ METRO_API int32_t metro_set_role(MetroEngine* e, int32_t role, int32_t soundId,
 
 METRO_API int32_t metro_set_song(MetroEngine* e, const MetroSection* sections,
                                  int32_t count, int32_t loop);
+
+/* Sets the sound's "anchor": how many ms into the recording its perceived beat
+ * falls (e.g. where a spoken word's vowel starts). The engine starts the sound
+ * that much early so the anchor lands exactly on the beat. */
+METRO_API int32_t metro_set_sound_anchor(MetroEngine* e, int32_t soundId, float anchorMs);
+
+/* Voice counting: on every beat the word for that beat number is spoken.
+ * soundIds[i] is the sound for beat i+1 (-1 = none), count <= METRO_VOICE_WORDS.
+ * muteClick = speak only, no click. gain 0..2. */
+METRO_API int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain,
+                                  int32_t muteClick, const int32_t* soundIds, int32_t count);
+/* Speak one word now (wordIndex 0 = "one"), for previews. */
+METRO_API void metro_preview_voice(MetroEngine* e, int32_t wordIndex);
 
 /* Play one hit of a role's sound right now (for sound-settings previews). */
 METRO_API void metro_preview(MetroEngine* e, int32_t role);

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/app.dart';
 import 'package:metronome_app/engine/fake_engine.dart';
 import 'package:metronome_app/engine/models.dart';
+import 'package:metronome_app/engine/sound_library.dart';
 import 'controller_test.dart' show testLibrary;
 
 Future<FakeEngine> pumpApp(WidgetTester tester) async {
@@ -63,12 +64,43 @@ void main() {
     expect(engine.song.single.bpmStart, 121);
   });
 
+  testWidgets('voice card switches the voice on and lets the click be muted', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final engine = FakeEngine();
+    await tester.pumpWidget(MetronomeApp(
+      engine: engine,
+      library: testLibrary,
+      voice: const VoiceLibrary([5, 6, 7, 8]),
+    ));
+    expect(find.text('Voice count'), findsOneWidget);
+    expect(engine.voiceEnabled, isFalse);
+    await tester.tap(find.byKey(const Key('voice-switch')));
+    await tester.pump();
+    expect(engine.voiceEnabled, isTrue);
+    await tester.tap(find.byKey(const Key('click-switch')));
+    await tester.pump();
+    expect(engine.voiceMuteClick, isTrue);
+    await tester.tap(find.byKey(const Key('voice-preview')));
+    expect(engine.voicePreviews, [0]);
+  });
+
+  testWidgets('voice card is hidden when no voice recordings are available', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('Voice count'), findsNothing);
+  });
+
   testWidgets('no layout overflow on a small phone (360x640), every tab and a 12/8 meter',
       (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MetronomeApp(engine: FakeEngine(), library: testLibrary));
+    await tester.pumpWidget(MetronomeApp(
+      engine: FakeEngine(),
+      library: testLibrary,
+      voice: const VoiceLibrary([5, 6, 7, 8]),
+    ));
     final chip = find.widgetWithText(ChoiceChip, '12/8');
     await tester.ensureVisible(chip);
     await tester.pump();

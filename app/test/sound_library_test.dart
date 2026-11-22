@@ -70,6 +70,25 @@ void main() {
     });
   });
 
+  group('voice library (real assets)', () {
+    test('loads sixteen words in order with their anchors', () async {
+      final engine = FakeEngine();
+      final v = await VoiceLibrary.load(engine);
+      expect(v.available, isTrue);
+      expect(v.wordSoundIds.length, 16);
+      expect(engine.names.sublist(engine.names.length - 16).first, 'Voice one');
+      expect(engine.names.last, 'Voice sixteen');
+      expect(engine.anchors.length, 16);
+      for (final a in engine.anchors.values) {
+        expect(a, inInclusiveRange(10, 80));
+      }
+      // each word is a real recording: 150 ms .. 800 ms
+      for (final n in engine.loadedLengths) {
+        expect(n, inInclusiveRange(3000, 18000));
+      }
+    });
+  });
+
   group('decay scale', () {
     test('far right is natural, left is progressively shorter', () {
       expect(sliderToDecayMs(1.0), 0);

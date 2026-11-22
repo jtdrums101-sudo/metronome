@@ -11,6 +11,21 @@ abstract class MetroEngine {
   /// Adds a mono sample and returns its sound id (throws on failure).
   int loadSound(String name, Float32List samples, int sampleRate);
 
+  /// Where (ms into the recording) a sound's perceived beat falls, e.g. a spoken
+  /// word's vowel. The engine starts the sound that early so it lands on the beat.
+  void setSoundAnchor(int soundId, double anchorMs);
+
+  /// Voice counting. [wordIds][i] is the sound spoken on beat i+1.
+  void setVoice({
+    required bool enabled,
+    required double gain,
+    required bool muteClick,
+    required List<int> wordIds,
+  });
+
+  /// Speak one word now (index 0 = "one"), for previews.
+  void previewVoice(int wordIndex);
+
   void setRole(SoundRole role, RoleSettings settings);
   void setSong(List<Section> sections, {bool loop = false});
 

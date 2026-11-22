@@ -101,6 +101,17 @@ class FfiEngine implements MetroEngine {
       int Function(Pointer<Void>, Pointer<Float>, int, int, Pointer<Utf8>)>(
     'metro_load_sound',
   );
+  late final _setAnchor = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Int32, Float),
+      int Function(Pointer<Void>, int, double)>('metro_set_sound_anchor');
+  late final _setVoice = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Int32, Float, Int32, Pointer<Int32>, Int32),
+      int Function(Pointer<Void>, int, double, int, Pointer<Int32>, int)>(
+    'metro_set_voice',
+  );
+  late final _previewVoice = _lib.lookupFunction<
+      Void Function(Pointer<Void>, Int32),
+      void Function(Pointer<Void>, int)>('metro_preview_voice');
   late final _setRole = _lib.lookupFunction<
       Int32 Function(Pointer<Void>, Int32, Int32, Float, Float, Float),
       int Function(Pointer<Void>, int, int, double, double, double)>(
@@ -153,6 +164,35 @@ class FfiEngine implements MetroEngine {
       calloc.free(cName);
     }
   }
+
+  @override
+  void setSoundAnchor(int soundId, double anchorMs) {
+    final rc = _setAnchor(_engine, soundId, anchorMs);
+    if (rc != 0) throw EngineException('metro_set_sound_anchor failed ($rc)');
+  }
+
+  @override
+  void setVoice({
+    required bool enabled,
+    required double gain,
+    required bool muteClick,
+    required List<int> wordIds,
+  }) {
+    final ids = calloc<Int32>(wordIds.isEmpty ? 1 : wordIds.length);
+    try {
+      for (var i = 0; i < wordIds.length; i++) {
+        ids[i] = wordIds[i];
+      }
+      final rc = _setVoice(_engine, enabled ? 1 : 0, gain, muteClick ? 1 : 0, ids,
+          wordIds.length);
+      if (rc != 0) throw EngineException('metro_set_voice failed ($rc)');
+    } finally {
+      calloc.free(ids);
+    }
+  }
+
+  @override
+  void previewVoice(int wordIndex) => _previewVoice(_engine, wordIndex);
 
   @override
   void setRole(SoundRole role, RoleSettings s) {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../engine/metro_engine.dart';
 import '../engine/models.dart';
 import '../engine/sound_library.dart';
+import '../songs/song.dart';
 import 'meter.dart';
 
 const minBpm = 20;
@@ -12,17 +13,20 @@ const maxBpm = 300;
 
 /// Holds the live metronome settings and keeps the engine in sync.
 class MetronomeController extends ChangeNotifier {
-  MetronomeController(this.engine, this.library)
+  MetronomeController(this.engine, this.library,
+      {this.voice = const VoiceLibrary([])})
       : _defaults = defaultRolesFor(library) {
     _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
       engine.setRole(e.key, e.value);
     }
+    _pushVoice();
     _pushSong();
   }
 
   final MetroEngine engine;
   final SoundLibrary library;
+  final VoiceLibrary voice;
   final Map<SoundRole, RoleSettings> _defaults;
 
   int _bpm = 120;
@@ -33,6 +37,10 @@ class MetronomeController extends ChangeNotifier {
   bool _countInEnabled = false;
   int _countInBars = 1;
   bool _playing = false;
+  Song? _activeSong; // non-null while a song (not the live metronome) is playing
+  bool _voiceEnabled = false;
+  double _voiceGain = 1.0;
+  bool _clickMuted = false;
   Position _pos = const Position();
   late final Map<SoundRole, RoleSettings> _roles;
   final List<DateTime> _taps = [];
@@ -46,6 +54,11 @@ class MetronomeController extends ChangeNotifier {
   bool get countInEnabled => _countInEnabled;
   int get countInBars => _countInBars;
   bool get playing => _playing;
+  Song? get activeSong => _activeSong;
+  bool get voiceAvailable => voice.available;
+  bool get voiceEnabled => _voiceEnabled;
+  double get voiceGain => _voiceGain;
+  bool get clickMuted => _clickMuted;
   Position get position => _pos;
   RoleSettings role(SoundRole r) => _roles[r]!;
   RoleSettings defaultFor(SoundRole r) => _defaults[r]!;
@@ -111,6 +124,37 @@ class MetronomeController extends ChangeNotifier {
     _changed();
   }
 
+  // ---- voice count
+
+  void setVoiceEnabled(bool on) {
+    _voiceEnabled = on && voice.available;
+    if (!_voiceEnabled) _clickMuted = false; // never leave the metronome silent
+    _pushVoice();
+    notifyListeners();
+  }
+
+  void setVoiceGain(double g) {
+    _voiceGain = g.clamp(0.0, 1.5);
+    _pushVoice();
+    notifyListeners();
+  }
+
+  /// Only has an effect while the voice count is on.
+  void setClickMuted(bool muted) {
+    _clickMuted = muted && _voiceEnabled;
+    _pushVoice();
+    notifyListeners();
+  }
+
+  void previewVoice() => engine.previewVoice(0);
+
+  void _pushVoice() => engine.setVoice(
+        enabled: _voiceEnabled,
+        gain: _voiceGain,
+        muteClick: _clickMuted,
+        wordIds: voice.wordSoundIds,
+      );
+
   // ---- sounds
 
   void updateRole(SoundRole r, RoleSettings s) {
@@ -125,10 +169,27 @@ class MetronomeController extends ChangeNotifier {
 
   void togglePlay() => _playing ? stop() : play();
 
+  /// Plays the live metronome (tempo, meter, count-in from the Metronome tab).
   void play() {
+    _activeSong = null;
+    if (_playing) engine.stop();
     _pushSong();
+    _begin();
+  }
+
+  /// Plays a song section by section; the sound and voice settings still apply.
+  void playSong(Song song) {
+    if (song.sections.isEmpty) return;
+    if (_playing) engine.stop();
+    _activeSong = song;
+    engine.setSong(song.toEngineSections(), loop: song.loop);
+    _begin();
+  }
+
+  void _begin() {
     engine.start();
     _playing = true;
+    _pos = const Position();
     _poll?.cancel();
     _poll = Timer.periodic(const Duration(milliseconds: 30), (_) => _tick());
     notifyListeners();
@@ -137,13 +198,19 @@ class MetronomeController extends ChangeNotifier {
   void stop() {
     engine.stop();
     _playing = false;
+    _activeSong = null;
     _poll?.cancel();
     _poll = null;
     _pos = const Position();
+    _pushSong(); // put the live metronome back in the engine
     notifyListeners();
   }
 
   void _tick() {
+    if (_playing && !engine.isRunning) {
+      stop(); // a song reached its end
+      return;
+    }
     final p = engine.position();
     if (p != _pos) {
       _pos = p;
@@ -152,7 +219,7 @@ class MetronomeController extends ChangeNotifier {
   }
 
   void _changed() {
-    _pushSong();
+    if (_activeSong == null) _pushSong(); // a playing song is left alone
     notifyListeners();
   }
 

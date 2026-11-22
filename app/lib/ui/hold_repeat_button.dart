@@ -9,11 +9,13 @@ class HoldRepeatButton extends StatefulWidget {
     required this.icon,
     required this.label,
     required this.onStep,
+    this.size = 52,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onStep;
+  final double size;
 
   @override
   State<HoldRepeatButton> createState() => _HoldRepeatButtonState();
@@ -58,13 +60,14 @@ class _HoldRepeatButtonState extends State<HoldRepeatButton> {
           onTapUp: (_) => _up(),
           onTapCancel: _up,
           child: Container(
-            width: 52,
-            height: 52,
+            width: widget.size,
+            height: widget.size,
             decoration: BoxDecoration(
               color: cs.secondaryContainer,
               shape: BoxShape.circle,
             ),
-            child: Icon(widget.icon, color: cs.onSecondaryContainer),
+            child: Icon(widget.icon,
+                size: widget.size < 48 ? 20 : 24, color: cs.onSecondaryContainer),
           ),
         ),
       ),

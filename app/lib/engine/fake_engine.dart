@@ -27,6 +27,32 @@ class FakeEngine implements MetroEngine {
     return names.length - 1;
   }
 
+  final Map<int, double> anchors = {};
+  bool voiceEnabled = false;
+  double voiceGain = 1;
+  bool voiceMuteClick = false;
+  List<int> voiceWords = const [];
+  final List<int> voicePreviews = [];
+
+  @override
+  void setSoundAnchor(int soundId, double anchorMs) => anchors[soundId] = anchorMs;
+
+  @override
+  void setVoice({
+    required bool enabled,
+    required double gain,
+    required bool muteClick,
+    required List<int> wordIds,
+  }) {
+    voiceEnabled = enabled;
+    voiceGain = gain;
+    voiceMuteClick = muteClick;
+    voiceWords = wordIds;
+  }
+
+  @override
+  void previewVoice(int wordIndex) => voicePreviews.add(wordIndex);
+
   @override
   void setRole(SoundRole role, RoleSettings settings) => roles[role] = settings;
 

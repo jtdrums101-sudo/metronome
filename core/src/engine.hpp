@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +13,7 @@ struct Sample {
   std::vector<float> data;
   int rate = 44100;
   std::string name;
+  double anchorMs = 0;  // perceived beat position inside the recording
 };
 using SamplePtr = std::shared_ptr<const Sample>;
 
@@ -22,12 +24,27 @@ struct RoleCfg {
   float gain = 1;
 };
 
+struct VoiceCfg {
+  bool enabled = false;
+  bool muteClick = false;
+  float gain = 1.0f;
+  int words[METRO_VOICE_WORDS];
+  VoiceCfg() { for (int& w : words) w = -1; }
+};
+
 struct Config {
   std::vector<SamplePtr> sounds;
+  VoiceCfg voice;
   RoleCfg roles[METRO_ROLE_COUNT];
   std::vector<MetroSection> song;
   bool loop = false;
   float masterGain = 0.8f;  // headroom so accent + sub never clip
+};
+
+// A spoken word that was started (for tests): actual start frame and word index.
+struct VoiceEvent {
+  int64_t startFrame;
+  int word;
 };
 
 struct Event {
@@ -47,7 +64,9 @@ class Player {
 
   void start();
   void stop();
-  void preview(int role) { trigger(role, 1.0f, 0); }  // one-shot, works while stopped
+  // One-shots that work while stopped.
+  void preview(int role) { triggerRole(role, 1.0f, framesDone_, framesDone_); }
+  void previewVoice(int word);
   bool running() const { return running_; }
 
   // Interleaved stereo. Output is bit-identical regardless of block size.
@@ -63,6 +82,7 @@ class Player {
 
   void enableEventLog(bool on) { logOn_ = on; }
   const std::vector<Event>& log() const { return log_; }
+  const std::vector<VoiceEvent>& voiceLog() const { return voiceLog_; }
 
  private:
   struct Voice {
@@ -84,7 +104,9 @@ class Player {
 
   void emitNext(int64_t blockStart);
   void nextSection();
-  void trigger(int role, float gain, int delay);
+  void triggerRole(int role, float gain, int64_t frame, int64_t blockStart);
+  void triggerSound(int soundId, float semitones, float decayMs, float gain,
+                    int64_t frame, int64_t blockStart, bool useAnchor);
   double currentBpm(const MetroSection& s) const;
   static bool isGroupStart(const MetroSection& s, int beat);
 
@@ -96,8 +118,10 @@ class Player {
   int64_t framesDone_ = 0;
   int64_t endFrame_ = 0;
   MetroPosition pos_{};
+  std::deque<std::pair<int64_t, MetroPosition>> pendingPos_;  // reported once audible
   bool logOn_ = false;
   std::vector<Event> log_;
+  std::vector<VoiceEvent> voiceLog_;
 };
 
 std::vector<SamplePtr> makeBuiltinSounds(int rate);

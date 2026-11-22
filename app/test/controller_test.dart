@@ -82,6 +82,50 @@ void main() {
     expect(engine.song.single.countInBars, 0);
   });
 
+  group('voice count', () {
+    late FakeEngine e2;
+    late MetronomeController vc;
+    setUp(() {
+      e2 = FakeEngine();
+      vc = MetronomeController(e2, testLibrary, voice: const VoiceLibrary([10, 11, 12, 13]));
+    });
+    tearDown(() => vc.dispose());
+
+    test('starts off, with the words handed to the engine', () {
+      expect(vc.voiceAvailable, isTrue);
+      expect(e2.voiceEnabled, isFalse);
+      expect(e2.voiceWords, [10, 11, 12, 13]);
+    });
+
+    test('switching on, volume and click muting reach the engine', () {
+      vc.setVoiceEnabled(true);
+      expect(e2.voiceEnabled, isTrue);
+      vc.setVoiceGain(0.6);
+      expect(e2.voiceGain, 0.6);
+      vc.setClickMuted(true);
+      expect(e2.voiceMuteClick, isTrue);
+    });
+
+    test('turning the voice off un-mutes the click so it is never silent', () {
+      vc.setVoiceEnabled(true);
+      vc.setClickMuted(true);
+      vc.setVoiceEnabled(false);
+      expect(vc.clickMuted, isFalse);
+      expect(e2.voiceMuteClick, isFalse);
+    });
+
+    test('muting the click is ignored while the voice is off', () {
+      vc.setClickMuted(true);
+      expect(vc.clickMuted, isFalse);
+    });
+
+    test('without a voice library the voice cannot be enabled', () {
+      c.setVoiceEnabled(true);
+      expect(c.voiceAvailable, isFalse);
+      expect(c.voiceEnabled, isFalse);
+    });
+  });
+
   test('play/stop drive the engine and reset the position', () {
     c.togglePlay();
     expect(c.playing, isTrue);

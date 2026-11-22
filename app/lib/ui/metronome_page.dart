@@ -21,6 +21,7 @@ class MetronomePage extends StatelessWidget {
           floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
           floatingActionButton: FloatingActionButton.extended(
             key: const Key('play-button'),
+            heroTag: null, // several pages have floating buttons; no shared hero animation
             onPressed: c.togglePlay,
             icon: Icon(c.playing ? Icons.stop : Icons.play_arrow),
             label: Text(c.playing ? 'Stop' : 'Start'),
@@ -40,6 +41,10 @@ class MetronomePage extends StatelessWidget {
                   _SubdivisionCard(controller: c),
                   const SizedBox(height: 12),
                   _CountInCard(controller: c),
+                  if (c.voiceAvailable) ...[
+                    const SizedBox(height: 12),
+                    _VoiceCard(controller: c),
+                  ],
                 ],
               ),
             ),
@@ -349,6 +354,62 @@ class _CountInCard extends StatelessWidget {
             selected: {c.countInBars},
             onSelectionChanged:
                 c.countInEnabled ? (s) => c.setCountInBars(s.first) : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VoiceCard extends StatelessWidget {
+  const _VoiceCard({required this.controller});
+  final MetronomeController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final t = Theme.of(context);
+    return _Card(
+      title: 'Voice count',
+      trailing: Switch(
+        key: const Key('voice-switch'),
+        value: c.voiceEnabled,
+        onChanged: c.setVoiceEnabled,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Says "one, two, three, four…" on every beat',
+              style: t.textTheme.bodyMedium
+                  ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const SizedBox(width: 64, child: Text('Volume')),
+              Expanded(
+                child: Slider(
+                  key: const Key('voice-volume'),
+                  value: c.voiceGain,
+                  min: 0,
+                  max: 1.5,
+                  divisions: 30,
+                  onChanged: c.voiceEnabled ? c.setVoiceGain : null,
+                ),
+              ),
+              IconButton.filledTonal(
+                key: const Key('voice-preview'),
+                tooltip: 'Hear the voice',
+                onPressed: c.voiceEnabled ? c.previewVoice : null,
+                icon: const Icon(Icons.record_voice_over),
+              ),
+            ],
+          ),
+          SwitchListTile(
+            key: const Key('click-switch'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Play the click as well'),
+            value: !c.clickMuted,
+            onChanged: c.voiceEnabled ? (on) => c.setClickMuted(!on) : null,
           ),
         ],
       ),

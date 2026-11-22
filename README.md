@@ -21,12 +21,20 @@ Working and tested:
 - Decay = time for the sound to fade 20 dB; the far right of the slider is the
   recording untouched. Dark theme by default.
 
-Not built yet: songs/sections editor, playlists + on-device storage, export UI,
+- Voice count: spoken "one".."sixteen" (CC0, `app/assets/voice`, rebuild with
+  `tools/prepare_voice.py`). Said on every beat incl. the count-in; optional
+  click mute. Each word is started slightly early (per-word anchor) so its vowel
+  lands on the beat. Subdivision words (and / e / a) are not available yet.
+- Songs: sections with bars, tempo (steady or gradual change), meter + accent
+  grouping, subdivision and count-in; drag to reorder, repeat, play from the list
+  or editor with live progress; stored on the device (`songs.json`, atomic writes).
+
+Not built yet: playlists, export UI (the engine can already export a song to WAV),
 background playback service on Android, ads.
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # 117 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 29 tests, incl. real-engine FFI tests
+    cd core && ./build.sh                 # 144 engine checks, builds libmetronome_core.dylib
+    cd ../app && flutter test             # 57+ tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

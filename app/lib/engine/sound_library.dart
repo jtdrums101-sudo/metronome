@@ -136,3 +136,33 @@ Map<SoundRole, RoleSettings> defaultRolesFor(SoundLibrary lib) {
   }
   return (samples: out, sampleRate: rate);
 }
+
+/// The spoken count words ("one".."sixteen") shipped in assets/voice.
+class VoiceLibrary {
+  const VoiceLibrary(this.wordSoundIds);
+
+  /// Engine sound id per beat number: index 0 is the word for beat 1.
+  final List<int> wordSoundIds;
+
+  bool get available => wordSoundIds.isNotEmpty;
+
+  static Future<VoiceLibrary> load(
+    MetroEngine engine, {
+    AssetBundle? bundle,
+    String dir = 'assets/voice',
+  }) async {
+    final b = bundle ?? rootBundle;
+    final manifest = (jsonDecode(await b.loadString('$dir/library.json')) as List)
+        .cast<Map<String, dynamic>>()
+      ..sort((a, c) => (a['n'] as int).compareTo(c['n'] as int));
+    final ids = <int>[];
+    for (final m in manifest) {
+      final data = await b.load('$dir/${m['file']}');
+      final wav = decodeWav(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      final id = engine.loadSound('Voice ${m['word']}', wav.samples, wav.sampleRate);
+      engine.setSoundAnchor(id, (m['anchorMs'] as num).toDouble());
+      ids.add(id);
+    }
+    return VoiceLibrary(ids);
+  }
+}

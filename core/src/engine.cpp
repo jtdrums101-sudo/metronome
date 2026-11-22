@@ -35,6 +35,8 @@ void Player::start() {
   endFrame_ = 0;
   voices_.clear();
   log_.clear();
+  voiceLog_.clear();
+  pendingPos_.clear();
   pos_ = MetroPosition{};
   if (cfg_.song.empty()) {
     running_ = false;
@@ -65,20 +67,38 @@ bool Player::isGroupStart(const MetroSection& s, int beat) {
   return false;
 }
 
-void Player::trigger(int role, float gain, int delay) {
+// Looking ahead lets a sound with an anchor start before its beat. It must be at
+// least as long as the largest anchor (80 ms) so starts never fall in the past.
+static int64_t lookaheadFrames(int sr) { return int64_t(0.1 * sr); }
+
+void Player::triggerRole(int role, float gain, int64_t frame, int64_t blockStart) {
   const RoleCfg& r = cfg_.roles[role];
-  if (r.soundId < 0 || r.soundId >= int(cfg_.sounds.size())) return;
+  triggerSound(r.soundId, r.semitones, r.decayMs, r.gain * gain, frame, blockStart, false);
+}
+
+// frame = when the sound's beat should be heard; with useAnchor the sound starts
+// earlier by its anchor so that the beat lands on `frame`.
+void Player::triggerSound(int soundId, float semitones, float decayMs, float gain,
+                          int64_t frame, int64_t blockStart, bool useAnchor) {
+  if (soundId < 0 || soundId >= int(cfg_.sounds.size())) return;
   Voice v;
-  v.s = cfg_.sounds[r.soundId];
-  v.step = std::pow(2.0, r.semitones / 12.0) * v.s->rate / double(sr_);
-  v.gain = r.gain * gain * cfg_.masterGain;
+  v.s = cfg_.sounds[soundId];
+  const double pitch = std::pow(2.0, semitones / 12.0);
+  v.step = pitch * v.s->rate / double(sr_);
+  v.gain = gain * cfg_.masterGain;
   // decayMs is the time to fade by 20 dB (amplitude x0.1); 0 = natural.
-  v.envMul = r.decayMs > 0
-                 ? float(std::exp(-std::log(10.0) / (r.decayMs * 0.001 * sr_)))
-                 : 1.0f;
-  v.delay = delay;
+  v.envMul = decayMs > 0 ? float(std::exp(-std::log(10.0) / (decayMs * 0.001 * sr_))) : 1.0f;
+  int64_t start = frame;
+  if (useAnchor) start -= std::llround(v.s->anchorMs * 0.001 * sr_ / pitch);
+  start = std::max(start, blockStart);  // never earlier than the block being rendered
+  v.delay = int(start - blockStart);
   if (voices_.size() >= 64) voices_.erase(voices_.begin());
   voices_.push_back(std::move(v));
+}
+
+void Player::previewVoice(int word) {
+  if (word < 0 || word >= METRO_VOICE_WORDS) return;
+  triggerSound(cfg_.voice.words[word], 0, 0, cfg_.voice.gain, framesDone_, framesDone_, true);
 }
 
 void Player::nextSection() {
@@ -121,14 +141,27 @@ void Player::emitNext(int64_t blockStart) {
   }
 
   int64_t frame = std::max<int64_t>(std::llround(c_.nextTime), blockStart);
-  trigger(role, g, int(frame - blockStart));
+  const bool voiceOn = cfg_.voice.enabled;
+  if (!(voiceOn && cfg_.voice.muteClick)) triggerRole(role, g, frame, blockStart);
+  if (voiceOn && c_.sub == 0 && c_.beat < METRO_VOICE_WORDS) {
+    const int id = cfg_.voice.words[c_.beat];
+    if (id >= 0 && id < int(cfg_.sounds.size())) {
+      triggerSound(id, 0, 0, cfg_.voice.gain, frame, blockStart, true);
+      if (logOn_) {
+        const double a = cfg_.sounds[id]->anchorMs * 0.001 * sr_;
+        voiceLog_.push_back({std::max<int64_t>(frame - std::llround(a), blockStart), c_.beat});
+      }
+    }
+  }
 
-  pos_.section = c_.sec;
-  pos_.bar = c_.bar;
-  pos_.beat = c_.beat;
-  pos_.countIn = ci ? 1 : 0;
-  pos_.bpm = bpm;
-  if (logOn_) log_.push_back({frame, role, g, pos_});
+  MetroPosition p{};
+  p.section = c_.sec;
+  p.bar = c_.bar;
+  p.beat = c_.beat;
+  p.countIn = ci ? 1 : 0;
+  p.bpm = bpm;
+  pendingPos_.emplace_back(frame, p);  // reported when the frame is actually reached
+  if (logOn_) log_.push_back({frame, role, g, p});
 
   // advance the cursor
   c_.nextTime += beatFrames / subdiv;
@@ -154,12 +187,18 @@ void Player::render(float* out, int frames) {
   if (!running_ && voices_.empty()) return;
 
   const int64_t blockEnd = framesDone_ + frames;
-  if (running_)
-    while (!c_.done && std::llround(c_.nextTime) < blockEnd) emitNext(framesDone_);
+  if (running_) {
+    const int64_t horizon = blockEnd + lookaheadFrames(sr_);
+    while (!c_.done && std::llround(c_.nextTime) < horizon) emitNext(framesDone_);
+  }
 
   for (Voice& v : voices_) {
     const std::vector<float>& d = v.s->data;
     const size_t n = d.size();
+    if (v.delay >= frames) {  // starts in a later block
+      v.delay -= frames;
+      continue;
+    }
     int i = v.delay;
     v.delay = 0;
     for (; i < frames; ++i) {
@@ -179,6 +218,10 @@ void Player::render(float* out, int frames) {
                                [](const Voice& v) { return !v.alive; }),
                 voices_.end());
   framesDone_ = blockEnd;
+  while (!pendingPos_.empty() && pendingPos_.front().first < blockEnd) {
+    pos_ = pendingPos_.front().second;
+    pendingPos_.pop_front();
+  }
 }
 
 }  // namespace metro
@@ -266,6 +309,33 @@ int32_t metro_set_song(MetroEngine* e, const MetroSection* sections, int32_t cou
   e->p.config().song = std::move(song);
   e->p.config().loop = loop != 0;
   return 0;
+}
+
+int32_t metro_set_sound_anchor(MetroEngine* e, int32_t soundId, float anchorMs) {
+  std::lock_guard<std::mutex> l(e->m);
+  auto& s = e->p.config().sounds;
+  if (soundId < 0 || soundId >= int32_t(s.size())) return -1;
+  auto copy = std::make_shared<Sample>(*s[soundId]);
+  copy->anchorMs = std::clamp(double(anchorMs), 0.0, 80.0);
+  s[soundId] = std::move(copy);
+  return 0;
+}
+
+int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain, int32_t muteClick,
+                        const int32_t* soundIds, int32_t count) {
+  if (count < 0 || count > METRO_VOICE_WORDS || (count > 0 && !soundIds)) return -1;
+  std::lock_guard<std::mutex> l(e->m);
+  VoiceCfg& v = e->p.config().voice;
+  v.enabled = enabled != 0;
+  v.gain = std::clamp(gain, 0.0f, 2.0f);
+  v.muteClick = muteClick != 0;
+  for (int i = 0; i < METRO_VOICE_WORDS; ++i) v.words[i] = i < count ? soundIds[i] : -1;
+  return 0;
+}
+
+void metro_preview_voice(MetroEngine* e, int32_t wordIndex) {
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.previewVoice(wordIndex);
 }
 
 void metro_preview(MetroEngine* e, int32_t role) {

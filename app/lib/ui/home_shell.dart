@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../state/metronome_controller.dart';
+import '../state/songs_controller.dart';
 import 'metronome_page.dart';
 import 'placeholder_page.dart';
+import 'songs_page.dart';
 import 'sounds_page.dart';
 
 /// Bottom navigation between the main areas. Play/Stop lives on the
 /// metronome page only, so it can never be hit by accident elsewhere.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.controller});
+  const HomeShell({super.key, required this.controller, required this.songs});
   final MetronomeController controller;
+  final SongsController songs;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -22,12 +25,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       MetronomePage(controller: widget.controller),
-      const PlaceholderPage(
-        icon: Icons.queue_music,
-        title: 'Songs',
-        text: 'Build songs from sections: separate count-ins, tempo '
-            'changes and a set number of bars each.',
-      ),
+      SongsPage(songs: widget.songs, metronome: widget.controller),
       const PlaceholderPage(
         icon: Icons.playlist_play,
         title: 'Playlists',

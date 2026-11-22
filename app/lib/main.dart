@@ -4,11 +4,13 @@ import 'app.dart';
 import 'engine/ffi_engine.dart';
 import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
+import 'songs/song_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MetroEngine? engine;
   SoundLibrary? library;
+  var voice = const VoiceLibrary([]);
   String? error;
   try {
     engine = FfiEngine();
@@ -20,11 +22,21 @@ Future<void> main() async {
       debugPrint('Sound library failed to load: $e');
       library = SoundLibrary.fromEngine(engine);
     }
+    try {
+      voice = await VoiceLibrary.load(engine);
+    } catch (e) {
+      debugPrint('Voice library failed to load: $e'); // metronome works without it
+    }
   } catch (e) {
     error = e.toString();
   }
   runApp(engine != null && library != null
-      ? MetronomeApp(engine: engine, library: library)
+      ? MetronomeApp(
+          engine: engine,
+          library: library,
+          voice: voice,
+          songRepository: FileSongRepository(),
+        )
       : StartupErrorApp(message: error ?? 'Unknown error'));
 }
 

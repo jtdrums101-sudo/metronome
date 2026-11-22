@@ -2,13 +2,25 @@ import 'package:flutter/material.dart';
 
 import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
+import 'songs/song_repository.dart';
 import 'state/metronome_controller.dart';
+import 'state/songs_controller.dart';
 import 'ui/home_shell.dart';
 
 class MetronomeApp extends StatefulWidget {
-  const MetronomeApp({super.key, required this.engine, required this.library});
+  const MetronomeApp({
+    super.key,
+    required this.engine,
+    required this.library,
+    this.voice = const VoiceLibrary([]),
+    this.songRepository,
+  });
   final MetroEngine engine;
   final SoundLibrary library;
+  final VoiceLibrary voice;
+
+  /// Where songs are stored; defaults to an in-memory store (tests).
+  final SongRepository? songRepository;
 
   @override
   State<MetronomeApp> createState() => _MetronomeAppState();
@@ -16,10 +28,14 @@ class MetronomeApp extends StatefulWidget {
 
 class _MetronomeAppState extends State<MetronomeApp> {
   late final MetronomeController controller =
-      MetronomeController(widget.engine, widget.library);
+      MetronomeController(widget.engine, widget.library, voice: widget.voice);
+  late final SongsController songs =
+      SongsController(widget.songRepository ?? MemorySongRepository())..load();
 
   @override
   void dispose() {
+    songs.flush();
+    songs.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -31,7 +47,7 @@ class _MetronomeAppState extends State<MetronomeApp> {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: ThemeMode.dark, // dark by default; a toggle can come later
-        home: HomeShell(controller: controller),
+        home: HomeShell(controller: controller, songs: songs),
       );
 }
 

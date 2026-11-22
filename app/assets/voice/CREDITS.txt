@@ -1,0 +1,4 @@
+Spoken numbers are cut from "Numbers from one to a million" by rfc1394,
+released under CC0 (public domain).
+https://opengameart.org/content/numbers-one-million
+Edits: split into single words, trimmed, loudness-matched and faded.

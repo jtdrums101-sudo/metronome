@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/engine/ffi_engine.dart';
 import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/engine/sound_library.dart';
+import 'package:metronome_app/songs/song.dart';
 
 String? _libPath() {
   final env = Platform.environment['METRO_CORE_LIB'];
@@ -101,6 +102,71 @@ void main() {
       expect(energy(tight, 0, 5) / energy(natural, 0, 5), greaterThan(0.7));
       expect(energy(natural, 120, 300), greaterThan(1e-5), reason: 'natural sound rings');
       expect(energy(tight, 120, 300) / energy(natural, 120, 300), lessThan(0.01));
+    });
+
+    test('voice counting is audible in an export; muting the click leaves only the voice', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final lib = await SoundLibrary.load(e);
+      final voice = await VoiceLibrary.load(e);
+      expect(voice.available, isTrue);
+      final wb = lib.bySlug('woodblock-classic')!.engineId;
+      for (final r in SoundRole.values) {
+        e.setRole(r, RoleSettings(soundId: wb));
+      }
+      // 4/4 at 60 bpm: beats at 0, 1, 2, 3 s (48 kHz)
+      e.setSong(const [Section(bars: 1, bpmStart: 60, num: 4, den: 4)]);
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      List<double> render(String name, {required bool voiceOn, bool muteClick = false}) {
+        e.setVoice(
+            enabled: voiceOn, gain: 1.0, muteClick: muteClick, wordIds: voice.wordSoundIds);
+        final path = '${dir.path}/$name.wav';
+        e.exportWav(path);
+        final b = File(path).readAsBytesSync();
+        final bd = ByteData.sublistView(b);
+        final frames = (b.length - 44) ~/ 4;
+        return [for (var i = 0; i < frames; i++) bd.getInt16(44 + i * 4, Endian.little) / 32768.0];
+      }
+
+      double energy(List<double> x, int fromMs, int toMs) {
+        var acc = 0.0;
+        for (var i = fromMs * 48; i < toMs * 48 && i < x.length; i++) {
+          acc += x[i] * x[i];
+        }
+        return acc;
+      }
+
+      final clickOnly = render('click', voiceOn: false);
+      final both = render('both', voiceOn: true);
+      final voiceOnly = render('voice', voiceOn: true, muteClick: true);
+
+      // 120-330 ms after a beat the click has died away but the spoken word is still going
+      for (final beatMs in [1000, 2000, 3000]) {
+        final from = beatMs + 150, to = beatMs + 330;
+        expect(energy(clickOnly, from, to), lessThan(0.5), reason: 'click has faded');
+        expect(energy(both, from, to), greaterThan(energy(clickOnly, from, to) + 1.0),
+            reason: 'a word is spoken on beat at ${beatMs}ms');
+      }
+      // voice only: the click's sharp attack is gone, speech is not
+      expect(energy(voiceOnly, 1000, 1330), greaterThan(1.0));
+      expect(energy(voiceOnly, 1000, 1330), lessThan(energy(both, 1000, 1330)));
+    });
+
+    test('the duration shown for a song matches the audio the engine exports', () {
+      const song = Song(id: 't', loop: false, sections: [
+        SongSection(bars: 3, bpmStart: 100, countInBars: 2),
+        SongSection(bars: 2, bpmStart: 120, num: 7, den: 8, groups: [2, 2, 3], countInBars: 1),
+        SongSection(bars: 4, bpmStart: 80, bpmEnd: 150, subdiv: 3),
+        SongSection(bars: 1, bpmStart: 60, num: 3),
+      ]);
+      e.setSong(song.toEngineSections());
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final frames = e.exportWav('${dir.path}/song.wav');
+      final seconds = frames / 48000;
+      final estimate = song.duration.inMilliseconds / 1000;
+      expect(seconds, closeTo(estimate, 0.005));
     });
 
     test('endless songs cannot be exported', () {
