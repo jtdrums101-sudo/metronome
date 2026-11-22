@@ -8,7 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/engine/ffi_engine.dart';
 import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/engine/sound_library.dart';
+import 'package:metronome_app/export/midi_export.dart';
 import 'package:metronome_app/songs/song.dart';
+
+import 'midi_smf.dart';
 
 String? _libPath() {
   final env = Platform.environment['METRO_CORE_LIB'];
@@ -212,6 +215,72 @@ void main() {
       expect(energy(on, 6.0, 6.8), greaterThan(1.0), reason: 'the word is spoken');
       expect(energy(on, 0, 5.9), lessThan(1e-9), reason: 'nothing before it');
       expect(energy(on, 7.2, 14), lessThan(1e-9), reason: 'nothing after it');
+    });
+
+    test('export formats: sizes, FLAC contents, mono and 44.1 kHz (real engine)', () async {
+      // 1 bar count-in + 2 bars of 4/4 at 120 bpm = 6.000 s
+      e.setSong(const [SongSection(bars: 2, bpmStart: 120, countInBars: 1)].map((s) => s.toEngine()).toList());
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      int export(String name, AudioFileFormat fmt, int bits, {int rate = 48000, int ch = 2}) =>
+          e.exportAudio('${dir.path}/$name', format: fmt, bits: bits, sampleRate: rate, channels: ch);
+
+      expect(export('a.wav', AudioFileFormat.wav, 16), 6 * 48000);
+      expect(File('${dir.path}/a.wav').lengthSync(), 44 + 6 * 48000 * 4);
+      expect(export('b.wav', AudioFileFormat.wav, 16, rate: 44100, ch: 1), 6 * 44100);
+      expect(File('${dir.path}/b.wav').lengthSync(), 44 + 6 * 44100 * 2);
+      expect(export('c.wav', AudioFileFormat.wav, 24), 6 * 48000);
+      expect(File('${dir.path}/c.wav').lengthSync(), 44 + 6 * 48000 * 6);
+      expect(export('d.wav', AudioFileFormat.wav, 32), 6 * 48000);
+      expect(File('${dir.path}/d.wav').lengthSync(), 44 + 6 * 48000 * 8);
+
+      expect(export('e.flac', AudioFileFormat.flac, 16), 6 * 48000);
+      final flac = File('${dir.path}/e.flac');
+      expect(String.fromCharCodes(flac.readAsBytesSync().sublist(0, 4)), 'fLaC');
+      expect(flac.lengthSync(), lessThan(File('${dir.path}/a.wav').lengthSync() ~/ 4));
+      expect(export('f.flac', AudioFileFormat.flac, 24, ch: 1), 6 * 48000);
+
+      expect(() => export('x.flac', AudioFileFormat.flac, 32), throwsA(isA<EngineException>()));
+      expect(() => export('x.wav', AudioFileFormat.wav, 16, rate: 100), throwsA(isA<EngineException>()));
+
+      // macOS only: decode our FLAC with Apple's own decoder; it must match the WAV bit for bit
+      if (Platform.isMacOS && File('/usr/bin/afconvert').existsSync()) {
+        final r = Process.runSync('/usr/bin/afconvert',
+            ['-f', 'WAVE', '-d', 'LEI16', flac.path, '${dir.path}/e_back.wav']);
+        expect(r.exitCode, 0);
+        Uint8List data(String p) {
+          final b = File(p).readAsBytesSync();
+          final bd = ByteData.sublistView(b);
+          var pos = 12;
+          while (pos + 8 <= b.length) {
+            final id = String.fromCharCodes(b.sublist(pos, pos + 4));
+            final n = bd.getUint32(pos + 4, Endian.little);
+            if (id == 'data') return b.sublist(pos + 8, pos + 8 + n);
+            pos += 8 + n + (n & 1);
+          }
+          return Uint8List(0);
+        }
+
+        final original = data('${dir.path}/a.wav');
+        final decoded = data('${dir.path}/e_back.wav');
+        expect(decoded.length, original.length);
+        expect(decoded, original, reason: 'FLAC decodes to exactly the WAV samples');
+      }
+    });
+
+    test('the MIDI tempo map and the engine agree on how long a song is', () {
+      const song = Song(id: 't', sections: [
+        SongSection(bars: 3, bpmStart: 100, countInBars: 2),
+        SongSection(bars: 2, bpmStart: 120, num: 7, den: 8, groups: [2, 2, 3], countInBars: 1),
+        SongSection(bars: 4, bpmStart: 80, bpmEnd: 150, subdiv: 3),
+        SongSection(bars: 1, bpmStart: 60, num: 3),
+      ]);
+      e.setSong(song.toEngineSections());
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final frames = e.exportAudio('${dir.path}/s.wav', format: AudioFileFormat.wav, bits: 16);
+      final midi = parseSmf(buildMidiClickTrack(song));
+      expect(midi.secondsAt(midi.endTick), closeTo(frames / 48000, 0.004));
     });
 
     test('endless songs cannot be exported', () {

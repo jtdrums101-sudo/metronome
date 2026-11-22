@@ -45,6 +45,17 @@ abstract class MetroEngine {
 
   Position position();
 
+  /// Renders the current song to an audio file and returns the number of frames.
+  /// [bits]: WAV 16/24/32 (32 = float), FLAC 16/24. [channels] 1 or 2.
+  /// Throws [EngineException] for endless songs, bad options or write errors.
+  int exportAudio(
+    String path, {
+    required AudioFileFormat format,
+    required int bits,
+    int sampleRate = 48000,
+    int channels = 2,
+  });
+
   /// Renders the current song to a WAV file. Returns the number of frames.
   /// Throws [EngineException] for endless songs or write errors.
   int exportWav(String path, {int bits = 16});

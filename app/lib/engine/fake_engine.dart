@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'metro_engine.dart';
@@ -95,8 +96,27 @@ class FakeEngine implements MetroEngine {
   @override
   Position position() => pos;
 
+  /// The most recent export request, so tests can check what the UI asked for.
+  ({AudioFileFormat format, int bits, int sampleRate, int channels})? lastExport;
+  String? exportError;
+
   @override
-  int exportWav(String path, {int bits = 16}) => 0;
+  int exportAudio(
+    String path, {
+    required AudioFileFormat format,
+    required int bits,
+    int sampleRate = 48000,
+    int channels = 2,
+  }) {
+    if (exportError != null) throw EngineException(exportError!);
+    lastExport = (format: format, bits: bits, sampleRate: sampleRate, channels: channels);
+    File(path).writeAsBytesSync(List<int>.filled(1000, 7));
+    return 96000;
+  }
+
+  @override
+  int exportWav(String path, {int bits = 16}) =>
+      exportAudio(path, format: AudioFileFormat.wav, bits: bits);
 
   @override
   int get latencyMs => 0;

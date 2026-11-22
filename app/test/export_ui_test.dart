@@ -1,0 +1,225 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metronome_app/app.dart';
+import 'package:metronome_app/engine/fake_engine.dart';
+import 'package:metronome_app/engine/models.dart';
+import 'package:metronome_app/engine/sound_library.dart';
+import 'package:metronome_app/export/export_destination.dart';
+import 'package:metronome_app/songs/song.dart';
+import 'package:metronome_app/songs/song_repository.dart';
+
+import 'controller_test.dart' show testLibrary;
+import 'midi_smf.dart';
+
+const two = Song(id: 's1', name: 'Two parts', sections: [
+  SongSection(name: 'Verse', bars: 8, bpmStart: 100),
+  SongSection(name: 'Chorus', bars: 4, bpmStart: 120, countInBars: 1, cue: CueWord.chorus),
+]);
+
+class Rig {
+  Rig(this.engine, this.dest, this.tmp);
+  final FakeEngine engine;
+  final MemoryDestination dest;
+  final Directory tmp;
+}
+
+Future<Rig> open(
+  WidgetTester tester, {
+  Song song = two,
+  Size size = const Size(900, 2600),
+  bool voices = true,
+  bool viaList = false,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  final engine = FakeEngine();
+  final dest = MemoryDestination();
+  final tmp = Directory.systemTemp.createTempSync('export_ui');
+  addTearDown(() => tmp.deleteSync(recursive: true));
+  await tester.pumpWidget(MetronomeApp(
+    engine: engine,
+    library: testLibrary,
+    voice: voices ? const VoiceLibrary([5, 6, 7, 8]) : const VoiceLibrary([]),
+    cues: voices ? const CueLibrary([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) : const CueLibrary([]),
+    songRepository: MemorySongRepository([song]),
+    exportDestination: dest,
+    exportTempDir: () async => tmp,
+  ));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Songs'));
+  await tester.pumpAndSettle();
+  if (viaList) {
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export…'));
+  } else {
+    await tester.tap(find.text(song.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export-song')));
+  }
+  await tester.pumpAndSettle();
+  return Rig(engine, dest, tmp);
+}
+
+Future<void> runExport(WidgetTester tester) async {
+  final b = find.byKey(const Key('export-button'));
+  await tester.ensureVisible(b);
+  await tester.tap(b);
+  await tester.pump(const Duration(milliseconds: 100)); // the short pause before rendering
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('opens from the song editor and exports 16-bit WAV by default', (tester) async {
+    final r = await open(tester);
+    expect(find.text('Export'), findsWidgets);
+    expect(find.text('WAV · 16-bit'), findsOneWidget);
+    expect(find.text('MIDI click track'), findsOneWidget);
+    await runExport(tester);
+    expect(r.engine.lastExport, (format: AudioFileFormat.wav, bits: 16, sampleRate: 48000, channels: 2));
+    expect(r.dest.saved.keys.single, 'Two parts.wav');
+    expect(find.byKey(const Key('export-done')), findsOneWidget);
+    expect(find.textContaining('Saved Two parts.wav'), findsOneWidget);
+    expect(find.text('/saved/Two parts.wav'), findsOneWidget);
+    expect(r.tmp.listSync(), isEmpty);
+  });
+
+  testWidgets('also opens from the song list menu', (tester) async {
+    await open(tester, viaList: true);
+    expect(find.byKey(const Key('export-button')), findsOneWidget);
+    expect(find.text('Two parts'), findsWidgets);
+  });
+
+  testWidgets('FLAC 24-bit, 44.1 kHz, mono is what the engine is asked for', (tester) async {
+    final r = await open(tester);
+    await tester.tap(find.byKey(const Key('format-flac24')));
+    await tester.pump();
+    await tester.tap(find.text('44.1 kHz'));
+    await tester.pump();
+    await tester.tap(find.text('Mono'));
+    await tester.pump();
+    expect(find.text('.flac'), findsOneWidget, reason: 'the extension follows the format');
+    await runExport(tester);
+    expect(r.engine.lastExport, (format: AudioFileFormat.flac, bits: 24, sampleRate: 44100, channels: 1));
+    expect(r.dest.saved.keys.single, 'Two parts.flac');
+    expect(r.dest.lastRequest!.mimeType, 'audio/flac');
+  });
+
+  testWidgets('a typed file name is used, and unsafe characters are replaced', (tester) async {
+    final r = await open(tester);
+    await tester.enterText(find.byKey(const Key('file-name')), 'Gig 3: set/2');
+    await tester.pump();
+    await runExport(tester);
+    expect(r.dest.saved.keys.single, 'Gig 3_ set_2.wav');
+  });
+
+  testWidgets('MIDI hides the audio options and writes a valid file', (tester) async {
+    final r = await open(tester);
+    expect(find.byKey(const Key('rate')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('format-midi')));
+    await tester.pump();
+    expect(find.byKey(const Key('rate')), findsNothing);
+    expect(find.byKey(const Key('inc-click')), findsNothing);
+    expect(find.textContaining('MIDI channel 10'), findsOneWidget);
+    await runExport(tester);
+    expect(r.engine.lastExport, isNull, reason: 'no audio render for MIDI');
+    final smf = parseSmf(r.dest.saved['Two parts.mid']!);
+    expect(smf.meta(0, 0x06).map((m) => m.text), ['Verse', 'Chorus']);
+  });
+
+  testWidgets('include switches: click off alone disables Export, cues-only is allowed', (tester) async {
+    final r = await open(tester);
+    await tester.tap(find.byKey(const Key('inc-click')));
+    await tester.pump();
+    expect(find.text('Switch on at least one of these to export audio.'), findsNothing,
+        reason: 'announcements are on by default for a song with cues');
+    await tester.ensureVisible(find.byKey(const Key('inc-cues')));
+    await tester.tap(find.byKey(const Key('inc-cues')));
+    await tester.pump();
+    expect(find.text('Switch on at least one of these to export audio.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('export-button'))).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('inc-cues')));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(find.byKey(const Key('export-button'))).onPressed, isNotNull);
+    await runExport(tester);
+    expect(r.dest.saved, isNotEmpty);
+  });
+
+  testWidgets('announcements switch is disabled when the song has no cues', (tester) async {
+    await open(tester, song: const Song(id: 'n', name: 'No cues', sections: [SongSection(bars: 4)]));
+    expect(find.text('No section in this song has a voice cue yet'), findsOneWidget);
+    final tile = tester.widget<SwitchListTile>(find.byKey(const Key('inc-cues')));
+    expect(tile.onChanged, isNull);
+    expect(tile.value, isFalse);
+  });
+
+  testWidgets('voice options are not offered when there are no voice recordings', (tester) async {
+    await open(tester, voices: false);
+    expect(find.byKey(const Key('inc-voice')), findsNothing);
+    expect(find.byKey(const Key('inc-cues')), findsNothing);
+    expect(find.byKey(const Key('inc-click')), findsOneWidget);
+  });
+
+  testWidgets('cancelling the save dialog shows neither success nor error', (tester) async {
+    final r = await open(tester);
+    r.dest.cancel = true;
+    await runExport(tester);
+    expect(find.byKey(const Key('export-done')), findsNothing);
+    expect(find.byKey(const Key('export-error')), findsNothing);
+    expect(find.text('Export'), findsWidgets, reason: 'button is usable again');
+  });
+
+  testWidgets('errors are shown on the page', (tester) async {
+    final r = await open(tester);
+    r.engine.exportError = 'Could not write the file';
+    await runExport(tester);
+    expect(find.byKey(const Key('export-error')), findsOneWidget);
+    expect(find.text('Could not write the file'), findsOneWidget);
+    r.engine.exportError = null;
+    r.dest.failWith = 'disk full';
+    await runExport(tester);
+    expect(find.textContaining('disk full'), findsOneWidget);
+    r.dest.failWith = null;
+    await runExport(tester);
+    expect(find.byKey(const Key('export-error')), findsNothing, reason: 'cleared by a successful export');
+    expect(find.byKey(const Key('export-done')), findsOneWidget);
+  });
+
+  testWidgets('changing an option clears the previous result', (tester) async {
+    await open(tester);
+    await runExport(tester);
+    expect(find.byKey(const Key('export-done')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('format-wav24')));
+    await tester.pump();
+    expect(find.byKey(const Key('export-done')), findsNothing);
+  });
+
+  testWidgets('size estimate, and a warning for very large files', (tester) async {
+    await open(tester, song: const Song(id: 'big', name: 'Marathon', sections: [
+      SongSection(bars: 600, bpmStart: 60), // 40 minutes
+    ]));
+    expect(find.byKey(const Key('size-warning')), findsOneWidget);
+    expect(find.textContaining('Length 40:00'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('format-flac16')));
+    await tester.pump();
+    expect(find.byKey(const Key('size-warning')), findsNothing);
+    expect(find.textContaining('about a tenth of WAV'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('format-midi')));
+    await tester.pump();
+    expect(find.textContaining('about'), findsOneWidget);
+    expect(find.byKey(const Key('size-warning')), findsNothing);
+  });
+
+  testWidgets('the export page fits a small phone (360x640), all the way down', (tester) async {
+    await open(tester, size: const Size(360, 640));
+    expect(tester.takeException(), isNull, reason: 'top');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'bottom');
+    await runExport(tester);
+    expect(tester.takeException(), isNull, reason: 'after exporting');
+  });
+}

@@ -3,17 +3,32 @@ import 'package:flutter/material.dart';
 import '../songs/song.dart';
 import '../state/metronome_controller.dart';
 import '../state/songs_controller.dart';
+import '../export/song_exporter.dart';
+import 'export_page.dart';
 import 'song_editor_page.dart';
 
 /// The list of songs: create, open, play, duplicate, delete.
 class SongsPage extends StatelessWidget {
-  const SongsPage({super.key, required this.songs, required this.metronome});
+  const SongsPage({
+    super.key,
+    required this.songs,
+    required this.metronome,
+    required this.exporter,
+  });
+  final SongExporter exporter;
   final SongsController songs;
   final MetronomeController metronome;
 
   void _open(BuildContext context, Song song) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => SongEditorPage(songId: song.id, songs: songs, metronome: metronome),
+      builder: (_) => SongEditorPage(
+          songId: song.id, songs: songs, metronome: metronome, exporter: exporter),
+    ));
+  }
+
+  void _export(BuildContext context, Song song) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ExportPage(song: song, metronome: metronome, exporter: exporter),
     ));
   }
 
@@ -76,6 +91,7 @@ class SongsPage extends StatelessWidget {
                                     ? metronome.stop()
                                     : metronome.playSong(s),
                                 onDuplicate: () => songs.duplicate(s.id),
+                                onExport: () => _export(context, s),
                                 onDelete: () => _confirmDelete(context, s),
                               ),
                               const SizedBox(height: 10),
@@ -132,9 +148,11 @@ class _SongTile extends StatelessWidget {
     required this.onOpen,
     required this.onPlay,
     required this.onDuplicate,
+    required this.onExport,
     required this.onDelete,
   });
 
+  final VoidCallback onExport;
   final Song song;
   final bool playing;
   final VoidCallback onOpen;
@@ -182,8 +200,13 @@ class _SongTile extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 tooltip: 'More',
-                onSelected: (v) => v == 'dup' ? onDuplicate() : onDelete(),
+                onSelected: (v) => switch (v) {
+                  'dup' => onDuplicate(),
+                  'exp' => onExport(),
+                  _ => onDelete(),
+                },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'exp', child: Text('Export…')),
                   PopupMenuItem(value: 'dup', child: Text('Duplicate')),
                   PopupMenuItem(value: 'del', child: Text('Delete')),
                 ],

@@ -40,6 +40,9 @@ enum CueWord {
   }
 }
 
+/// Audio file types the engine can render a song to.
+enum AudioFileFormat { wav, flac }
+
 /// Sound choice plus pitch / decay / volume for one [SoundRole].
 class RoleSettings {
   const RoleSettings({

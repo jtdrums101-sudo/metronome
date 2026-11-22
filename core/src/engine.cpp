@@ -159,7 +159,7 @@ void Player::emitNext(int64_t blockStart) {
 
   int64_t frame = std::max<int64_t>(std::llround(c_.nextTime), blockStart);
   const bool voiceOn = cfg_.voice.enabled;
-  if (!(voiceOn && cfg_.voice.muteClick)) triggerRole(role, g, frame, blockStart);
+  if (!cfg_.voice.muteClick) triggerRole(role, g, frame, blockStart);
   if (voiceOn && c_.sub == 0 && c_.beat < METRO_VOICE_WORDS) {
     const int id = cfg_.voice.words[c_.beat];
     if (id >= 0 && id < int(cfg_.sounds.size())) {
@@ -408,25 +408,26 @@ void metro_get_position(MetroEngine* e, MetroPosition* out) {
   out->finished = e->p.running() && e->p.finished() ? 1 : 0;
 }
 
-int32_t metro_export_wav(MetroEngine* e, const char* path, int32_t bits,
-                         int64_t* outFrames) {
-  if (bits != 16 && bits != 24 && bits != 32) return -5;
+int32_t metro_export(MetroEngine* e, const char* path, int32_t format, int32_t bits,
+                     int32_t sampleRate, int32_t channels, int64_t* outFrames) {
+  const bool wavOk = format == METRO_FORMAT_WAV && (bits == 16 || bits == 24 || bits == 32);
+  const bool flacOk = format == METRO_FORMAT_FLAC && (bits == 16 || bits == 24);
+  if (!wavOk && !flacOk) return -5;
+  if (sampleRate < 8000 || sampleRate > 192000 || (channels != 1 && channels != 2)) return -6;
   Config cfg;
-  int sr;
   {
     std::lock_guard<std::mutex> l(e->m);
     cfg = e->p.config();
-    sr = e->sr;
   }
   if (cfg.song.empty()) return -1;
   for (auto& s : cfg.song) if (s.bars == 0) return -2;
   cfg.loop = false;
 
-  Player q(cfg, sr);
+  Player q(cfg, sampleRate);  // its own player: live playback is not disturbed
   q.start();
   const int B = 4096;
   std::vector<float> all, blk(size_t(B) * 2);
-  const size_t cap = size_t(sr) * 2 * 3600;  // 1 hour
+  const size_t cap = size_t(sampleRate) * 2 * 3600;  // 1 hour
   while (!q.finished()) {
     q.render(blk.data(), B);
     all.insert(all.end(), blk.begin(), blk.end());
@@ -437,9 +438,23 @@ int32_t metro_export_wav(MetroEngine* e, const char* path, int32_t bits,
   for (int64_t i = total - 1; i >= 0; --i)
     if (std::fabs(all[2 * i]) > 1e-5f) { lastAudible = i + 1; break; }
   int64_t len = std::min(total, std::max(q.songEndFrame(), lastAudible));
-  if (!writeWav(path, all.data(), len, 2, sr, bits)) return -4;
+
+  std::vector<float> mono;
+  const float* data = all.data();
+  if (channels == 1) {  // the click is the same in both channels: keep the left one
+    mono.resize(size_t(len));
+    for (int64_t i = 0; i < len; ++i) mono[size_t(i)] = all[size_t(2 * i)];
+    data = mono.data();
+  }
+  const bool ok = format == METRO_FORMAT_FLAC ? writeFlac(path, data, len, channels, sampleRate, bits)
+                                              : writeWav(path, data, len, channels, sampleRate, bits);
+  if (!ok) return -4;
   if (outFrames) *outFrames = len;
   return 0;
+}
+
+int32_t metro_export_wav(MetroEngine* e, const char* path, int32_t bits, int64_t* outFrames) {
+  return metro_export(e, path, METRO_FORMAT_WAV, bits, e->sr, 2, outFrames);
 }
 
 }  // extern "C"

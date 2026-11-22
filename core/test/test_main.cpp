@@ -4,6 +4,7 @@
 #include <cstring>
 #include <vector>
 
+#include <algorithm>
 #include "../src/engine.hpp"
 
 using namespace metro;
@@ -376,6 +377,203 @@ static void test_pitch_and_decay() {
   CHECK(maxIn(mid, 3000, 4000) > 0.2f, "200 ms decay is still loud at 70 ms");
 }
 
+// ---- a small independent FLAC decoder, used to check the encoder
+struct FlacInfo { int rate = 0, channels = 0, bits = 0; int64_t total = 0; };
+struct Bits {
+  const std::vector<uint8_t>& d; size_t pos = 0;  // bit position
+  explicit Bits(const std::vector<uint8_t>& v) : d(v) {}
+  uint64_t get(int n) { uint64_t v = 0; for (int i = 0; i < n; ++i, ++pos) v = (v << 1) | ((d.at(pos >> 3) >> (7 - (pos & 7))) & 1); return v; }
+  int64_t getSigned(int n) { uint64_t v = get(n); return (v >> (n - 1)) ? int64_t(v) - (int64_t(1) << n) : int64_t(v); }
+  uint32_t unary() { uint32_t q = 0; while (get(1) == 0) ++q; return q; }
+  void align() { pos = (pos + 7) & ~size_t(7); }
+};
+static uint8_t tcrc8(const uint8_t* d, size_t n) { uint8_t c = 0; for (size_t i = 0; i < n; ++i) { c ^= d[i]; for (int k = 0; k < 8; ++k) c = uint8_t((c & 0x80) ? (c << 1) ^ 0x07 : c << 1); } return c; }
+static uint16_t tcrc16(const uint8_t* d, size_t n) { uint16_t c = 0; for (size_t i = 0; i < n; ++i) { c ^= uint16_t(d[i]) << 8; for (int k = 0; k < 8; ++k) c = uint16_t((c & 0x8000) ? (c << 1) ^ 0x8005 : c << 1); } return c; }
+
+static bool decodeSubframe(Bits& b, int n, int bps, std::vector<int64_t>& out) {
+  if (b.get(1) != 0) return false;
+  int type = int(b.get(6));
+  if (b.get(1) != 0) return false;  // wasted bits never used by our encoder
+  out.assign(size_t(n), 0);
+  if (type == 0) { int64_t v = b.getSigned(bps); for (auto& s : out) s = v; return true; }
+  if (type == 1) { for (auto& s : out) s = b.getSigned(bps); return true; }
+  if (type < 8 || type > 12) return false;
+  int order = type - 8;
+  for (int i = 0; i < order; ++i) out[size_t(i)] = b.getSigned(bps);
+  if (b.get(2) != 0) return false;
+  int po = int(b.get(4));
+  int part = n >> po;
+  size_t pos = size_t(order);
+  for (int p = 0; p < (1 << po); ++p) {
+    int k = int(b.get(4));
+    size_t cnt = size_t(p == 0 ? part - order : part);
+    for (size_t i = 0; i < cnt; ++i, ++pos) {
+      uint32_t q = b.unary();
+      uint32_t u = (q << k) | (k ? uint32_t(b.get(k)) : 0);
+      int64_t r = (u & 1) ? -int64_t((u + 1) >> 1) : int64_t(u >> 1);
+      int64_t pred = 0;
+      auto& o = out;
+      size_t j = pos;
+      switch (order) {
+        case 1: pred = o[j - 1]; break;
+        case 2: pred = 2 * o[j - 1] - o[j - 2]; break;
+        case 3: pred = 3 * o[j - 1] - 3 * o[j - 2] + o[j - 3]; break;
+        case 4: pred = 4 * o[j - 1] - 6 * o[j - 2] + 4 * o[j - 3] - o[j - 4]; break;
+        default: break;
+      }
+      out[j] = pred + r;
+    }
+  }
+  return true;
+}
+
+// Decodes interleaved samples; returns false on any format violation or CRC mismatch.
+static bool decodeFlac(const std::vector<uint8_t>& f, FlacInfo& info, std::vector<int64_t>& samples) {
+  if (f.size() < 42 || std::memcmp(f.data(), "fLaC", 4) != 0) return false;
+  Bits s(f); s.pos = 32;
+  if (s.get(8) != 0x80 || s.get(24) != 34) return false;
+  s.get(16); s.get(16); s.get(24); s.get(24);
+  info.rate = int(s.get(20)); info.channels = int(s.get(3)) + 1; info.bits = int(s.get(5)) + 1; info.total = int64_t(s.get(36));
+  s.pos += 128;
+  samples.clear();
+  while (s.pos / 8 < f.size()) {
+    size_t frameStart = s.pos / 8;
+    if (s.get(14) != 0x3FFE || s.get(1) != 0 || s.get(1) != 0) return false;
+    int bsCode = int(s.get(4)); int rCode = int(s.get(4));
+    int chan = int(s.get(4)); int bpsCode = int(s.get(3)); s.get(1);
+    int bps = bpsCode == 4 ? 16 : bpsCode == 6 ? 24 : -1;
+    if (bps != info.bits) return false;
+    uint64_t first = s.get(8); int extra = 0; uint64_t number = first;
+    if (first >= 0xC0) { extra = 1; while (first & (0x80 >> (extra + 1))) ++extra; number = first & ((1u << (6 - extra)) - 1); for (int i = 0; i < extra; ++i) number = (number << 6) | (s.get(8) & 0x3F); }
+    int n = bsCode == 0b1100 ? 4096 : -1;
+    if (bsCode == 0b0111) n = int(s.get(16)) + 1;
+    if (n < 0) return false;
+    static const int kRates[12] = {0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000};
+    int hdrRate = (rCode >= 1 && rCode <= 11) ? kRates[rCode] : rCode == 0b1101 ? int(s.get(16)) : rCode == 0b1110 ? int(s.get(16)) * 10 : -1;
+    if (hdrRate != info.rate) return false;  // every frame must state the rate explicitly
+    size_t hdrEnd = s.pos / 8;
+    if (tcrc8(f.data() + frameStart, hdrEnd - frameStart) != uint8_t(s.get(8))) return false;
+    std::vector<int64_t> c[2];
+    int nch = chan >= 8 ? 2 : chan + 1;
+    for (int ch = 0; ch < nch; ++ch) {
+      int sbps = bps + ((chan == 8 && ch == 1) || (chan == 9 && ch == 0) || (chan == 10 && ch == 1) ? 1 : 0);
+      if (!decodeSubframe(s, n, sbps, c[ch])) return false;
+    }
+    s.align();
+    size_t end = s.pos / 8;
+    uint16_t want = uint16_t(s.get(16));
+    if (tcrc16(f.data() + frameStart, end - frameStart) != want) return false;
+    if (chan == 8) for (int i = 0; i < n; ++i) c[1][size_t(i)] = c[0][size_t(i)] - c[1][size_t(i)];
+    for (int i = 0; i < n; ++i) for (int ch = 0; ch < nch; ++ch) samples.push_back(c[ch][size_t(i)]);
+    (void)number;
+  }
+  return int64_t(samples.size()) == info.total * info.channels;
+}
+
+static std::vector<uint8_t> slurp(const char* path) {
+  std::vector<uint8_t> v; FILE* f = std::fopen(path, "rb"); if (!f) return v;
+  uint8_t buf[65536]; size_t n;
+  while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) v.insert(v.end(), buf, buf + n);
+  std::fclose(f); return v;
+}
+
+static void flacRoundTrip(const char* label, const std::vector<float>& in, int channels, int rate, int bits) {
+  const char* path = "out/test.flac";
+  int64_t frames = int64_t(in.size()) / channels;
+  CHECK(writeFlac(path, in.data(), frames, channels, rate, bits), "%s: write", label);
+  FlacInfo info; std::vector<int64_t> got;
+  bool ok = decodeFlac(slurp(path), info, got);
+  CHECK(ok, "%s: decodes with valid CRCs", label);
+  if (!ok) return;
+  CHECK(info.rate == rate && info.channels == channels && info.bits == bits && info.total == frames, "%s: streaminfo", label);
+  const float scale = bits == 16 ? 32767.0f : 8388607.0f;
+  size_t bad = 0;
+  for (size_t i = 0; i < in.size(); ++i)
+    if (got[i] != std::lround(std::clamp(in[i], -1.0f, 1.0f) * scale)) ++bad;
+  CHECK(bad == 0, "%s: %zu samples differ", label, bad);
+}
+
+static void test_flac() {
+  std::printf("FLAC encoder (checked with an independent decoder)\n");
+  std::vector<float> sil(2 * 10000, 0.0f);
+  flacRoundTrip("silence stereo", sil, 2, 44100, 16);
+  std::vector<float> sine;
+  for (int i = 0; i < 2 * 9001; ++i) sine.push_back(0.6f * float(std::sin(6.283185307 * 440.0 * (i / 2) / 48000.0)));
+  for (size_t i = 0; i + 1 < sine.size(); i += 2) sine[i + 1] = sine[i];  // identical channels -> left/side
+  flacRoundTrip("sine identical channels", sine, 2, 48000, 16);
+  std::vector<float> diff = sine;
+  for (size_t i = 1; i < diff.size(); i += 2) diff[i] *= -0.5f;
+  flacRoundTrip("sine different channels", diff, 2, 48000, 16);
+  std::vector<float> mono;
+  for (size_t i = 0; i < sine.size(); i += 2) mono.push_back(sine[i]);
+  flacRoundTrip("mono", mono, 1, 44100, 16);
+  flacRoundTrip("22.05 kHz", mono, 1, 22050, 16);
+  flacRoundTrip("12345 Hz (rate written as 16-bit Hz)", mono, 1, 12345, 16);
+  flacRoundTrip("24-bit", sine, 2, 48000, 24);
+  std::vector<float> noise;
+  uint32_t r = 12345;
+  for (int i = 0; i < 2 * 5000; ++i) { r = r * 1664525u + 1013904223u; noise.push_back(float((r >> 8) & 0xFFFF) / 32768.0f - 1.0f); }
+  flacRoundTrip("white noise (verbatim/rice extremes)", noise, 2, 48000, 16);
+  std::vector<float> loud = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f};
+  flacRoundTrip("full-scale square", loud, 2, 48000, 16);
+  flacRoundTrip("one sample", std::vector<float>{0.25f, 0.25f}, 2, 48000, 16);
+  flacRoundTrip("exactly one block", std::vector<float>(2 * 4096, 0.1f), 2, 48000, 16);
+  flacRoundTrip("one block + 1", std::vector<float>(2 * 4097, 0.1f), 2, 48000, 16);
+  CHECK(!writeFlac("out/x.flac", sil.data(), 10, 3, 48000, 16), "3 channels refused");
+  CHECK(!writeFlac("out/x.flac", sil.data(), 10, 2, 48000, 12), "12 bit refused");
+
+  // a click track compresses far below WAV size
+  {
+    std::vector<float> clicks(2 * 48000 * 20, 0.0f);
+    for (int beat = 0; beat < 40; ++beat)
+      for (int i = 0; i < 1500; ++i) {
+        float v = 0.5f * float(std::sin(6.283185307 * 1200 * i / 48000.0)) * float(std::exp(-i / 300.0));
+        clicks[size_t(2 * (beat * 24000 + i))] = v; clicks[size_t(2 * (beat * 24000 + i) + 1)] = v;
+      }
+    writeFlac("out/clicks.flac", clicks.data(), 48000 * 20, 2, 48000, 16);
+    auto bytes = slurp("out/clicks.flac");
+    double wavBytes = 48000.0 * 20 * 2 * 2;
+    CHECK(double(bytes.size()) < wavBytes * 0.1, "click track FLAC is %.1f%% of WAV", 100.0 * bytes.size() / wavBytes);
+    FlacInfo info; std::vector<int64_t> got;
+    CHECK(decodeFlac(bytes, info, got), "click track decodes");
+  }
+}
+
+static void test_export_options() {
+  std::printf("export: FLAC, sample rate, mono\n");
+  MetroEngine* e = metro_create(48000);
+  MetroSection s = sec(2, 120, 4, 4, 1, 1);   // 12 beats = 6 s
+  metro_set_song(e, &s, 1, 0);
+  int64_t frames = 0;
+  CHECK(metro_export(e, "out/o48.wav", METRO_FORMAT_WAV, 16, 48000, 2, &frames) == 0 && frames == 6 * 48000, "48k wav: %lld", (long long)frames);
+  CHECK(metro_export(e, "out/o44.wav", METRO_FORMAT_WAV, 16, 44100, 2, &frames) == 0 && frames == 6 * 44100, "44.1k wav: %lld", (long long)frames);
+  CHECK(slurp("out/o44.wav").size() == 44 + size_t(6 * 44100) * 4, "stereo wav size");
+  CHECK(metro_export(e, "out/om.wav", METRO_FORMAT_WAV, 24, 48000, 1, &frames) == 0, "mono wav");
+  CHECK(slurp("out/om.wav").size() == 44 + size_t(6 * 48000) * 3, "mono 24-bit wav size");
+
+  // FLAC decodes to exactly the samples of the WAV export
+  CHECK(metro_export(e, "out/o.flac", METRO_FORMAT_FLAC, 16, 48000, 2, &frames) == 0, "flac export");
+  FlacInfo info; std::vector<int64_t> got;
+  CHECK(decodeFlac(slurp("out/o.flac"), info, got), "exported flac decodes");
+  auto wav = slurp("out/o48.wav");
+  size_t mismatches = 0;
+  for (size_t i = 0; i < got.size() && 44 + 2 * i + 1 < wav.size(); ++i) {
+    int16_t w = int16_t(wav[44 + 2 * i] | (wav[45 + 2 * i] << 8));
+    if (got[i] != w) ++mismatches;
+  }
+  CHECK(mismatches == 0 && got.size() == size_t(6 * 48000 * 2), "flac == wav samples (%zu differ)", mismatches);
+  CHECK(slurp("out/o.flac").size() < wav.size() / 4, "flac much smaller than wav");
+
+  CHECK(metro_export(e, "out/x", METRO_FORMAT_FLAC, 32, 48000, 2, nullptr) == -5, "flac 32-bit refused");
+  CHECK(metro_export(e, "out/x", 7, 16, 48000, 2, nullptr) == -5, "unknown format refused");
+  CHECK(metro_export(e, "out/x", METRO_FORMAT_WAV, 16, 100, 2, nullptr) == -6, "silly sample rate refused");
+  CHECK(metro_export(e, "out/x", METRO_FORMAT_WAV, 16, 48000, 3, nullptr) == -6, "3 channels refused");
+  MetroSection endless = sec(0, 120, 4, 4);
+  metro_set_song(e, &endless, 1, 0);
+  CHECK(metro_export(e, "out/x", METRO_FORMAT_FLAC, 16, 48000, 2, nullptr) == -2, "endless refused");
+  metro_destroy(e);
+}
+
 static void test_wav_export() {
   std::printf("WAV export through the C API\n");
   MetroEngine* e = metro_create(SR);
@@ -439,6 +637,8 @@ int main() {
   test_voice();
   test_voice_audio();
   test_pitch_and_decay();
+  test_flac();
+  test_export_options();
   test_wav_export();
   demo();
   std::printf("\n%d checks, %d failures\n", checks, failures);

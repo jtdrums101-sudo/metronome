@@ -6,6 +6,8 @@ import '../songs/song.dart';
 import '../state/meter.dart';
 import '../state/metronome_controller.dart';
 import '../state/songs_controller.dart';
+import '../export/song_exporter.dart';
+import 'export_page.dart';
 import 'hold_repeat_button.dart';
 import 'number_dialog.dart';
 
@@ -16,8 +18,10 @@ class SongEditorPage extends StatefulWidget {
     required this.songId,
     required this.songs,
     required this.metronome,
+    required this.exporter,
   });
 
+  final SongExporter exporter;
   final String songId;
   final SongsController songs;
   final MetronomeController metronome;
@@ -139,6 +143,17 @@ class _SongEditorPageState extends State<SongEditorPage> {
           appBar: AppBar(
             title: const Text('Edit song'),
             actions: [
+              IconButton(
+                key: const Key('export-song'),
+                tooltip: 'Export…',
+                onPressed: song.sections.isEmpty
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ExportPage(
+                              song: song, metronome: widget.metronome, exporter: widget.exporter),
+                        )),
+                icon: const Icon(Icons.file_download_outlined),
+              ),
               IconButton(
                 key: const Key('delete-song'),
                 tooltip: 'Delete song',

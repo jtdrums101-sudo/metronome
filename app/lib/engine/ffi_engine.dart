@@ -141,10 +141,10 @@ class FfiEngine implements MetroEngine {
   late final _getPosition = _lib.lookupFunction<
       Void Function(Pointer<Void>, Pointer<_NPosition>),
       void Function(Pointer<Void>, Pointer<_NPosition>)>('metro_get_position');
-  late final _export = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Pointer<Int64>),
-      int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Int64>)>(
-    'metro_export_wav',
+  late final _exportAudio = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Int32, Int32, Int32, Pointer<Int64>),
+      int Function(Pointer<Void>, Pointer<Utf8>, int, int, int, int, Pointer<Int64>)>(
+    'metro_export',
   );
   late final _audioOpen = _lib.lookupFunction<
       Pointer<Void> Function(Pointer<Void>, Int32),
@@ -282,18 +282,29 @@ class FfiEngine implements MetroEngine {
   }
 
   @override
-  int exportWav(String path, {int bits = 16}) {
+  int exportWav(String path, {int bits = 16}) =>
+      exportAudio(path, format: AudioFileFormat.wav, bits: bits);
+
+  @override
+  int exportAudio(
+    String path, {
+    required AudioFileFormat format,
+    required int bits,
+    int sampleRate = 48000,
+    int channels = 2,
+  }) {
     final cPath = path.toNativeUtf8();
     final frames = calloc<Int64>();
     try {
-      final rc = _export(_engine, cPath, bits, frames);
+      final rc = _exportAudio(_engine, cPath, format.index, bits, sampleRate, channels, frames);
       if (rc != 0) {
         throw EngineException(switch (rc) {
           -1 => 'The song is empty',
           -2 => 'Endless songs cannot be exported - set a number of bars',
           -3 => 'The song is too long to export',
           -4 => 'Could not write the file',
-          -5 => 'Unsupported bit depth',
+          -5 => 'That bit depth is not available for this format',
+          -6 => 'Unsupported sample rate or channel count',
           _ => 'Export failed ($rc)',
         });
       }

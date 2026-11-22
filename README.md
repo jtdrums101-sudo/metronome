@@ -33,12 +33,19 @@ Working and tested:
   grouping, subdivision and count-in; drag to reorder, repeat, play from the list
   or editor with live progress; stored on the device (`songs.json`, atomic writes).
 
-Not built yet: playlists, export UI (the engine can already export a song to WAV),
-background playback service on Android, ads.
+- Export (song editor or song list menu -> Export): WAV 16/24/32-bit float, FLAC
+  16/24-bit (own encoder in `core/src/flac.cpp`, verified bit-for-bit against
+  Apple's decoder) and a MIDI click track (tempo map, time signatures, section
+  markers, GM percussion on channel 10). Options: 44.1/48 kHz, stereo/mono, click /
+  voice count / section announcements. Saved through the system save dialog
+  (`file_picker`); the whole file is held in memory, so very large WAVs are flagged.
+  MP3 is not offered: the usual encoder (LAME) is LGPL and needs a licensing decision.
+
+Not built yet: playlists, background playback service on Android, ads.
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # 158 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 75 tests, incl. real-engine FFI tests
+    cd core && ./build.sh                 # 224 engine checks, builds libmetronome_core.dylib
+    cd ../app && flutter test             # 108 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

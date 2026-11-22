@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../engine/metro_engine.dart';
 import '../engine/models.dart';
 import '../engine/sound_library.dart';
+import '../export/export_options.dart';
 import '../songs/song.dart';
 import 'meter.dart';
 
@@ -175,6 +176,42 @@ class MetronomeController extends ChangeNotifier {
         muteClick: _clickMuted,
         wordIds: voice.wordSoundIds,
       );
+
+  // ---- export
+
+  /// Renders [song] to an audio file at [path] with the engine and returns the
+  /// frame count. Playback is stopped first; the live metronome, voice and cue
+  /// settings are put back afterwards. Throws [EngineException].
+  int renderSong(Song song, ExportOptions o, String path) {
+    final fmt = o.format.audioFormat;
+    if (fmt == null) throw EngineException('MIDI files are not rendered by the audio engine');
+    if (_playing) stop();
+    try {
+      engine.setSong(song.toEngineSections(), loop: false);
+      engine.setVoice(
+        enabled: o.includeVoice && voice.available,
+        gain: _voiceGain,
+        muteClick: !o.includeClick,
+        wordIds: voice.wordSoundIds,
+      );
+      engine.setCues(
+        enabled: o.includeCues && cues.available,
+        gain: _voiceGain,
+        wordIds: cues.wordSoundIds,
+      );
+      return engine.exportAudio(
+        path,
+        format: fmt,
+        bits: o.format.bits,
+        sampleRate: o.sampleRate,
+        channels: o.mono ? 1 : 2,
+      );
+    } finally {
+      _pushVoice();
+      _pushCues();
+      _pushSong();
+    }
+  }
 
   // ---- sounds
 

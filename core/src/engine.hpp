@@ -144,6 +144,9 @@ class Player {
 };
 
 std::vector<SamplePtr> makeBuiltinSounds(int rate);
+// Lossless FLAC (1 or 2 channels, 16 or 24 bit).
+bool writeFlac(const std::string& path, const float* interleaved, int64_t frames,
+               int channels, int rate, int bits);
 bool writeWav(const std::string& path, const float* interleaved, int64_t frames,
               int channels, int rate, int bits);
 

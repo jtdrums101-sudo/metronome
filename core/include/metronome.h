@@ -85,7 +85,7 @@ METRO_API int32_t metro_set_sound_anchor(MetroEngine* e, int32_t soundId, float 
 
 /* Voice counting: on every beat the word for that beat number is spoken.
  * soundIds[i] is the sound for beat i+1 (-1 = none), count <= METRO_VOICE_WORDS.
- * muteClick = speak only, no click. gain 0..2. */
+ * muteClick = no click (applies even when the voice count is off). gain 0..2. */
 METRO_API int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain,
                                   int32_t muteClick, const int32_t* soundIds, int32_t count);
 /* Section announcements: when a section has a cue, its word is spoken during the
@@ -109,8 +109,17 @@ METRO_API int32_t metro_is_running(MetroEngine* e);
 METRO_API void metro_render(MetroEngine* e, float* out, int32_t frames);
 METRO_API void metro_get_position(MetroEngine* e, MetroPosition* out);
 
-/* Offline export. bits: 16, 24 or 32 (float). Returns 0 on success.
- * -1 empty song, -2 infinite section, -3 too long, -4 write error, -5 bad bits. */
+enum { METRO_FORMAT_WAV = 0, METRO_FORMAT_FLAC = 1 };
+
+/* Offline export of the current song, rendered by the same engine as live playback.
+ * format: METRO_FORMAT_WAV (bits 16/24/32 = float) or METRO_FORMAT_FLAC (bits 16/24).
+ * sampleRate 8000..192000, channels 1 (mono) or 2 (stereo).
+ * Returns 0 on success; -1 empty song, -2 infinite section, -3 too long, -4 write
+ * error, -5 bad bits/format, -6 bad sample rate or channels. */
+METRO_API int32_t metro_export(MetroEngine* e, const char* path, int32_t format, int32_t bits,
+                               int32_t sampleRate, int32_t channels, int64_t* outFrames);
+
+/* 48 kHz stereo WAV (the engine's own rate); kept for convenience. */
 METRO_API int32_t metro_export_wav(MetroEngine* e, const char* path, int32_t bits,
                                    int64_t* outFrames);
 
