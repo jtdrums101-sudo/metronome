@@ -26,6 +26,24 @@ void main() {
     expect(w.reduce((a, b) => a + b), closeTo(431, 1));
   });
 
+  testWidgets('every segment is as tall as the strip, with or without numbers', (tester) async {
+    await tester.pumpWidget(host(const SectionStrip(song: song, height: 8)));
+    for (var i = 0; i < 4; i++) {
+      expect(tester.getSize(find.byKey(Key('strip-$i'))).height, 8, reason: 'plain strip, segment $i');
+    }
+    await tester.pumpWidget(host(const SectionStrip(song: song, height: 30, showNumbers: true)));
+    for (var i = 0; i < 4; i++) {
+      expect(tester.getSize(find.byKey(Key('strip-$i'))).height, 30, reason: 'numbered strip, segment $i');
+    }
+  });
+
+  testWidgets('the strip is really drawn inside a song list tile', (tester) async {
+    await tester.pumpWidget(host(const SectionStrip(song: song, height: 8)));
+    final r = tester.getRect(find.byKey(const Key('strip-1')));
+    expect(r.width, greaterThan(20));
+    expect(r.height, greaterThan(0));
+  });
+
   testWidgets('segments are coloured from the palette, in order', (tester) async {
     await tester.pumpWidget(host(const SectionStrip(song: song)));
     for (var i = 0; i < 4; i++) {

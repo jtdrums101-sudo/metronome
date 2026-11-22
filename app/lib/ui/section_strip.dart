@@ -46,6 +46,7 @@ class SectionStrip extends StatelessWidget {
       child: SizedBox(
         height: height,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch, // segments fill the strip's height
           children: [
             for (var i = 0; i < n; i++) ...[
               if (i > 0) const SizedBox(width: 3),

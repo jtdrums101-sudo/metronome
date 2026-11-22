@@ -196,6 +196,18 @@ void main() {
     expect(find.text('Play song'), findsOneWidget);
   });
 
+  testWidgets('each song in the list shows its coloured section strip with real size', (tester) async {
+    await pump(tester, songs: [two]);
+    for (var i = 0; i < 2; i++) {
+      final r = tester.getRect(find.byKey(Key('strip-$i')));
+      expect(r.width, greaterThan(10), reason: 'segment $i is visible');
+      expect(r.height, 8, reason: 'segment $i has the strip height');
+    }
+    // Chorus (4 bars) is half as wide as Verse (8 bars)
+    expect(tester.getSize(find.byKey(const Key('strip-0'))).width /
+        tester.getSize(find.byKey(const Key('strip-1'))).width, closeTo(2, 0.1));
+  });
+
   testWidgets('a song can be played straight from the list', (tester) async {
     final h = await pump(tester, songs: [two]);
     await tester.tap(find.byKey(const Key('play-s1')));

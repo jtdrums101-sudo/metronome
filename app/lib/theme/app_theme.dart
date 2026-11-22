@@ -242,6 +242,26 @@ ThemeData buildTheme(Brightness brightness) {
       contentTextStyle: TextStyle(color: cs.onSurface),
       behavior: SnackBarBehavior.floating,
     ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: cs.outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: cs.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Palette.redTint, width: 2),
+        ),
+      ),
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: cs.outline)),
       focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Palette.redTint, width: 2)),

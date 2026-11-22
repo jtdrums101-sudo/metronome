@@ -76,8 +76,11 @@ void main() {
   testWidgets('opens from the song editor and exports 16-bit WAV by default', (tester) async {
     final r = await open(tester);
     expect(find.text('Export'), findsWidgets);
-    expect(find.text('WAV · 16-bit'), findsOneWidget);
-    expect(find.text('MIDI click track'), findsOneWidget);
+    for (final f in ['WAV', 'FLAC', 'MIDI']) {
+      expect(find.text(f), findsOneWidget, reason: '$f button');
+    }
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-wav16'))).selected, isTrue);
+    expect(find.byKey(const Key('format-flac16')), findsNothing, reason: 'bit depths of the chosen family only');
     await runExport(tester);
     expect(r.engine.lastExport, (format: AudioFileFormat.wav, bits: 16, sampleRate: 48000, channels: 2));
     expect(r.dest.saved.keys.single, 'Two parts.wav');
@@ -85,6 +88,37 @@ void main() {
     expect(find.textContaining('Saved Two parts.wav'), findsOneWidget);
     expect(find.text('/saved/Two parts.wav'), findsOneWidget);
     expect(r.tmp.listSync(), isEmpty);
+  });
+
+  testWidgets('Export stays in view at the bottom, even on a short phone', (tester) async {
+    await open(tester, size: const Size(360, 640));
+    final r = tester.getRect(find.byKey(const Key('export-button')));
+    expect(r.bottom, lessThanOrEqualTo(640));
+    expect(r.top, greaterThan(640 - 100), reason: 'sits in the bottom bar');
+    // and it is still there after scrolling the options
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(const Key('export-button'))).bottom, lessThanOrEqualTo(640));
+  });
+
+  testWidgets('switching WAV to FLAC keeps the bit depth when it exists', (tester) async {
+    final r = await open(tester);
+    await tester.tap(find.byKey(const Key('format-wav24')));
+    await tester.pump();
+    await tester.tap(find.text('FLAC'));
+    await tester.pump();
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-flac24'))).selected, isTrue);
+    await tester.tap(find.text('WAV'));
+    await tester.pump();
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-wav24'))).selected, isTrue);
+    // 32-bit float exists only for WAV: FLAC falls back to 16-bit
+    await tester.tap(find.byKey(const Key('format-wav32f')));
+    await tester.pump();
+    await tester.tap(find.text('FLAC'));
+    await tester.pump();
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-flac16'))).selected, isTrue);
+    await runExport(tester);
+    expect(r.engine.lastExport!.bits, 16);
   });
 
   testWidgets('also opens from the song list menu', (tester) async {
@@ -95,6 +129,10 @@ void main() {
 
   testWidgets('FLAC 24-bit, 44.1 kHz, mono is what the engine is asked for', (tester) async {
     final r = await open(tester);
+    await tester.tap(find.text('FLAC'));
+    await tester.pump();
+    expect(find.byKey(const Key('format-wav24')), findsNothing);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-flac16'))).selected, isTrue);
     await tester.tap(find.byKey(const Key('format-flac24')));
     await tester.pump();
     await tester.tap(find.text('44.1 kHz'));
@@ -119,7 +157,7 @@ void main() {
   testWidgets('MIDI hides the audio options and writes a valid file', (tester) async {
     final r = await open(tester);
     expect(find.byKey(const Key('rate')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('format-midi')));
+    await tester.tap(find.text('MIDI'));
     await tester.pump();
     expect(find.byKey(const Key('rate')), findsNothing);
     expect(find.byKey(const Key('inc-click')), findsNothing);
@@ -204,14 +242,16 @@ void main() {
       SongSection(bars: 600, bpmStart: 60), // 40 minutes
     ]));
     expect(find.byKey(const Key('size-warning')), findsOneWidget);
-    expect(find.textContaining('Length 40:00'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('format-flac16')));
+    Text est() => tester.widget<Text>(find.byKey(const Key('size-estimate')));
+    expect(est().data, contains('40:00'));
+    expect(est().data, contains('MB'));
+    await tester.tap(find.text('FLAC'));
     await tester.pump();
     expect(find.byKey(const Key('size-warning')), findsNothing);
-    expect(find.textContaining('about a tenth of WAV'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('format-midi')));
+    expect(est().data, contains('about a tenth of WAV'));
+    await tester.tap(find.text('MIDI'));
     await tester.pump();
-    expect(find.textContaining('about'), findsOneWidget);
+    expect(est().data, contains('KB'));
     expect(find.byKey(const Key('size-warning')), findsNothing);
   });
 

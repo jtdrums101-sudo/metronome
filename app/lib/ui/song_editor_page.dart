@@ -379,6 +379,7 @@ class _SectionCard extends StatelessWidget {
                       _Stepper(
                         label: 'Bars',
                         value: '${s.bars}',
+                        unit: 'bars',
                         minusKey: Key('bars-minus-$index'),
                         plusKey: Key('bars-plus-$index'),
                         onMinus: () => onChanged(s.copyWith(bars: s.bars - 1)),

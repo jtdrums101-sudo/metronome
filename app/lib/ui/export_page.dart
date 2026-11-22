@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../engine/models.dart' show EngineException;
+import '../engine/models.dart' show AudioFileFormat, EngineException;
 import '../export/export_options.dart';
 import '../export/song_exporter.dart';
 import '../songs/song.dart';
 import '../state/metronome_controller.dart';
+import '../theme/app_theme.dart';
 
 /// Export a song as an audio file (WAV / FLAC) or a MIDI click track.
 class ExportPage extends StatefulWidget {
@@ -79,6 +80,22 @@ class _ExportPageState extends State<ExportPage> {
     }
   }
 
+  /// WAV / FLAC / MIDI: the file family. The bit depth is chosen separately.
+  static String _family(ExportFormat f) => switch (f.audioFormat) {
+        AudioFileFormat.wav => 'WAV',
+        AudioFileFormat.flac => 'FLAC',
+        null => 'MIDI',
+      };
+
+  static String _bitsLabel(ExportFormat f) => f.bits == 32 ? '32-bit float' : '${f.bits}-bit';
+
+  void _pickFamily(String family) {
+    final inFamily = [for (final f in ExportFormat.values) if (_family(f) == family) f];
+    // keep the same bit depth when the new family offers it
+    final same = inFamily.where((f) => f.bits == _options.format.bits);
+    _set(_options.copyWith(format: same.isNotEmpty ? same.first : inFamily.first));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -88,36 +105,109 @@ class _ExportPageState extends State<ExportPage> {
     final o = _options;
     final size = estimatedBytes(song, o);
     final isAudio = o.format.isAudio;
+    final family = _family(o.format);
+    final bitChoices = [for (final f in ExportFormat.values) if (_family(f) == family && f.isAudio) f];
+    final sizeText = size == null
+        ? (isAudio
+            ? '${formatDuration(song.duration)} · about a tenth of WAV'
+            : formatDuration(song.duration))
+        : '${formatDuration(song.duration)} · about ${formatBytes(size)}';
+    final detail = isAudio
+        ? '${o.sampleRate == 44100 ? '44.1' : '48'} kHz · ${o.mono ? 'mono' : 'stereo'}'
+        : 'tempo map and markers';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Export')),
+      bottomNavigationBar: Material(
+        color: cs.surfaceContainerLowest,
+        child: SafeArea(
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(sizeText, key: const Key('size-estimate'), style: t.textTheme.titleSmall),
+                          Text(detail,
+                              style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    FilledButton.icon(
+                      key: const Key('export-button'),
+                      onPressed: _busy || (isAudio && !o.hasSound) ? null : _export,
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Palette.onRed))
+                          : const Icon(Icons.file_download_outlined),
+                      label: Text(_busy ? 'Exporting…' : 'Export'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
             children: [
               Text(song.name.isEmpty ? 'Untitled' : song.name, style: t.textTheme.headlineSmall),
               const SizedBox(height: 2),
-              Text('${song.summary} · ${formatDuration(song.duration)}',
+              Text(song.summary,
                   style: t.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               const SizedBox(height: 20),
-              Text('Format', style: t.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              for (final f in ExportFormat.values) ...[
-                _FormatTile(
-                  format: f,
-                  selected: f == o.format,
-                  onTap: () => _set(o.copyWith(format: f)),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  key: const Key('format-family'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 'WAV', label: Text('WAV')),
+                    ButtonSegment(value: 'FLAC', label: Text('FLAC')),
+                    ButtonSegment(value: 'MIDI', label: Text('MIDI')),
+                  ],
+                  selected: {family},
+                  onSelectionChanged: (s) => _pickFamily(s.first),
                 ),
-                const SizedBox(height: 8),
-              ],
+              ),
               if (isAudio) ...[
-                const SizedBox(height: 12),
-                Text('Audio', style: t.textTheme.titleMedium),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 Wrap(
-                  spacing: 24,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final f in bitChoices)
+                      ChoiceChip(
+                        key: Key('format-${f.name}'),
+                        label: Text(_bitsLabel(f)),
+                        selected: f == o.format,
+                        onSelected: (_) => _set(o.copyWith(format: f)),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(o.format.description,
+                  key: const Key('format-hint'),
+                  style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              if (isAudio) ...[
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 16,
                   runSpacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
@@ -143,7 +233,8 @@ class _ExportPageState extends State<ExportPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                Text('Include', style: t.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
                 SwitchListTile(
                   key: const Key('inc-click'),
                   contentPadding: EdgeInsets.zero,
@@ -178,7 +269,7 @@ class _ExportPageState extends State<ExportPage> {
                         style: t.textTheme.bodySmall?.copyWith(color: cs.error)),
                   ),
               ] else ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 12),
                 Text(
                   'A MIDI file holds notes, not sound: your DAW needs an instrument on the '
                   'track to play them (a drum sampler, or a General MIDI synth). The click '
@@ -202,17 +293,9 @@ class _ExportPageState extends State<ExportPage> {
                   suffixText: '.${o.format.extension}',
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                size == null
-                    ? 'Length ${formatDuration(song.duration)} · file size: small (typically about a tenth of WAV)'
-                    : 'Length ${formatDuration(song.duration)} · about ${formatBytes(size)}',
-                key: const Key('size-estimate'),
-                style: t.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
               if (size != null && size > 100 * 1024 * 1024)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     'That is a large file. FLAC or mono keeps it much smaller, and big files can '
                     'run out of memory on some phones.',
@@ -220,16 +303,6 @@ class _ExportPageState extends State<ExportPage> {
                     style: t.textTheme.bodySmall?.copyWith(color: cs.error),
                   ),
                 ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                key: const Key('export-button'),
-                onPressed: _busy || (isAudio && !o.hasSound) ? null : _export,
-                icon: _busy
-                    ? const SizedBox(
-                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.file_download_outlined),
-                label: Text(_busy ? 'Exporting…' : 'Export'),
-              ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Card(
@@ -276,51 +349,6 @@ class _ExportPageState extends State<ExportPage> {
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FormatTile extends StatelessWidget {
-  const _FormatTile({required this.format, required this.selected, required this.onTap});
-  final ExportFormat format;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final cs = t.colorScheme;
-    return Card(
-      key: Key('format-${format.name}'),
-      color: selected ? cs.primaryContainer.withValues(alpha: 0.35) : null,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 1.5 : 1),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                  color: selected ? cs.primary : cs.outline),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(format.label, style: t.textTheme.titleSmall),
-                    Text(format.description,
-                        style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
