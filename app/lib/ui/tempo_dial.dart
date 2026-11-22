@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -82,17 +83,23 @@ class TempoDial extends StatelessWidget {
         child: SizedBox(
           width: size,
           height: size,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _set(bpmAt(d.localPosition)),
-            onPanStart: (d) => _set(bpmAt(d.localPosition)),
-            onPanUpdate: (d) => _set(bpmAt(d.localPosition)),
-            child: CustomPaint(
-              painter: _DialPainter(bpm: bpm, scheme: t.colorScheme),
-              child: Center(
-                child: GestureDetector(
-                  onTap: onCenterTap,
-                  behavior: HitTestBehavior.opaque,
+          // The dial claims every touch on it at once. Otherwise the page's scrolling
+          // wins any drag that starts even slightly vertical, and the dial seems to
+          // need a perfectly sideways swipe to grab.
+          child: RawGestureDetector(
+            gestures: {
+              EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+                EagerGestureRecognizer.new,
+                (_) {},
+              ),
+            },
+            child: _DialTouch(
+              size: size,
+              onPoint: (p) => _set(bpmAt(p)),
+              onCenterTap: onCenterTap,
+              child: CustomPaint(
+                painter: _DialPainter(bpm: bpm, scheme: t.colorScheme),
+                child: Center(
                   child: SizedBox(
                     width: size * 0.5,
                     height: size * 0.4,
@@ -120,6 +127,63 @@ class TempoDial extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Reads raw touches: on the ring a touch sets the tempo straight away and follows the
+/// finger; a quick tap on the number in the middle calls [onCenterTap] instead.
+class _DialTouch extends StatefulWidget {
+  const _DialTouch({
+    required this.size,
+    required this.onPoint,
+    required this.onCenterTap,
+    required this.child,
+  });
+  final double size;
+  final ValueChanged<Offset> onPoint;
+  final VoidCallback? onCenterTap;
+  final Widget child;
+
+  @override
+  State<_DialTouch> createState() => _DialTouchState();
+}
+
+class _DialTouchState extends State<_DialTouch> {
+  int? _pointer;
+  bool _fromCenter = false;
+  Offset _down = Offset.zero;
+  bool _moved = false;
+
+  bool _inCenter(Offset p) =>
+      (p - Offset(widget.size / 2, widget.size / 2)).distance < widget.size * 0.26;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (e) {
+        if (_pointer != null) return;
+        _pointer = e.pointer;
+        _down = e.localPosition;
+        _moved = false;
+        _fromCenter = _inCenter(e.localPosition);
+        if (!_fromCenter) widget.onPoint(e.localPosition);
+      },
+      onPointerMove: (e) {
+        if (e.pointer != _pointer) return;
+        if ((e.localPosition - _down).distance > 12) _moved = true;
+        if (!_fromCenter) widget.onPoint(e.localPosition);
+      },
+      onPointerUp: (e) {
+        if (e.pointer != _pointer) return;
+        _pointer = null;
+        if (_fromCenter && !_moved) widget.onCenterTap?.call();
+      },
+      onPointerCancel: (e) {
+        if (e.pointer == _pointer) _pointer = null;
+      },
+      child: widget.child,
     );
   }
 }
