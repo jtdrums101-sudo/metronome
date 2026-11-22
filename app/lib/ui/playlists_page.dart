@@ -7,6 +7,7 @@ import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
 import 'breakpoints.dart';
 import 'playlist_editor_page.dart';
+import 'share_actions.dart';
 
 /// Playlists: a list to create and play from. On a phone, tapping one opens its
 /// editor; on a wide window the editor sits beside the list.
@@ -16,7 +17,9 @@ class PlaylistsPage extends StatefulWidget {
     required this.playlists,
     required this.songs,
     required this.runner,
+    required this.share,
   });
+  final ShareActions share;
   final PlaylistsController playlists;
   final SongsController songs;
   final PlaylistRunner runner;
@@ -87,10 +90,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
               PopupMenuButton<String>(
                 tooltip: 'More',
                 onSelected: (v) {
+                  if (v == 'share') widget.share.sharePlaylist(context, p);
                   if (v == 'dup') playlists.duplicate(p.id);
                   if (v == 'del') _confirmDelete(context, p);
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'share', child: Text('Share…')),
                   PopupMenuItem(value: 'dup', child: Text('Duplicate')),
                   PopupMenuItem(value: 'del', child: Text('Delete')),
                 ],
@@ -144,6 +149,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                       child: Row(
                         children: [
                           Expanded(child: Text('Playlists', style: t.textTheme.headlineMedium)),
+                          TransferMenu(actions: widget.share),
                           FilledButton.icon(
                             key: const Key('new-playlist'),
                             style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -229,13 +235,22 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                             icon: const Icon(Icons.add),
                             label: const Text('Create your first playlist'),
                           ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            key: const Key('import-empty'),
+                            onPressed: () => widget.share.importFile(context),
+                            child: const Text('Import from file…'),
+                          ),
                         ],
                       ),
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                       children: [
-                        Text('Playlists', style: t.textTheme.headlineMedium),
+                        Row(children: [
+                          Expanded(child: Text('Playlists', style: t.textTheme.headlineMedium)),
+                          TransferMenu(actions: widget.share),
+                        ]),
                         const SizedBox(height: 4),
                         Text('Songs in order, played one after another.',
                             style: t.textTheme.bodyMedium

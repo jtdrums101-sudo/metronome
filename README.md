@@ -59,6 +59,13 @@ Working and tested:
   even if the section has none in a normal playthrough. While a song plays, the same
   button, or Previous / Next section, jumps at the end of the current bar, followed by
   a count-in. Done in the engine (`metro_start_at`, `metro_jump_to`) so the bar line stays exact.
+- Sharing between devices: songs and playlists travel as a small `.metro` file (JSON,
+  `app/lib/share/`). "Share…" on a song or playlist (a playlist brings its songs), or
+  "Share everything…" from the menu on the Songs and Playlists screens; "Import from
+  file…" in the same menu (and on the empty screens). Android opens the system share
+  sheet (`share_plus`), Windows a Save dialog; import uses the file picker. Importing never
+  deletes: new items are added, identical ones ignored, and items that exist but differ
+  can be kept both (default), replaced or skipped. Sound settings are not part of the file.
 - Playlists (setlists): songs in order (the same song can appear twice), play once
   through with a pause of 0-60 s between songs, or wait for Next. Play from any song,
   Previous / Next / Stop. Each song's own Repeat is ignored in a setlist. On Android the
@@ -70,7 +77,7 @@ detection for imported songs).
 
 ## Tests (macOS)
     cd core && ./build.sh                 # 237 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # about 230 tests, incl. real-engine FFI tests
+    cd ../app && flutter test             # about 290 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

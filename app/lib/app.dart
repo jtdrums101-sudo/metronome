@@ -7,6 +7,7 @@ import 'engine/sound_library.dart';
 import 'export/export_destination.dart';
 import 'export/song_exporter.dart';
 import 'platform/playback_keeper.dart';
+import 'share/share_transport.dart';
 import 'playlists/playlist_repository.dart';
 import 'songs/song_repository.dart';
 import 'state/metronome_controller.dart';
@@ -15,6 +16,7 @@ import 'state/playlists_controller.dart';
 import 'state/songs_controller.dart';
 import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
+import 'ui/share_actions.dart';
 
 class MetronomeApp extends StatefulWidget {
   const MetronomeApp({
@@ -28,6 +30,7 @@ class MetronomeApp extends StatefulWidget {
     this.playlistRepository,
     this.exportDestination = const FilePickerDestination(),
     this.exportTempDir,
+    this.shareTransport = const SystemShareTransport(),
   });
   final MetroEngine engine;
   final SoundLibrary library;
@@ -47,6 +50,9 @@ class MetronomeApp extends StatefulWidget {
   /// Folder for temporary renders; defaults to the system temp folder.
   final Future<Directory> Function()? exportTempDir;
 
+  /// How songs and playlists are shared and imported (share sheet / save dialog / file picker).
+  final ShareTransport shareTransport;
+
   @override
   State<MetronomeApp> createState() => _MetronomeAppState();
 }
@@ -64,6 +70,8 @@ class _MetronomeAppState extends State<MetronomeApp> {
       SongsController(widget.songRepository ?? MemorySongRepository())..load();
   late final PlaylistsController playlists =
       PlaylistsController(songs, widget.playlistRepository ?? MemoryPlaylistRepository())..load();
+  late final ShareActions share =
+      ShareActions(songs: songs, playlists: playlists, transport: widget.shareTransport);
   late final PlaylistRunner runner =
       PlaylistRunner(controller: controller, songs: songs, playlists: playlists);
 
@@ -90,6 +98,7 @@ class _MetronomeAppState extends State<MetronomeApp> {
             songs: songs,
             playlists: playlists,
             runner: runner,
-            exporter: exporter),
+            exporter: exporter,
+            share: share),
       );
 }

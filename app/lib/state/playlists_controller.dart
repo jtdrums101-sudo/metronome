@@ -35,13 +35,20 @@ class PlaylistsController extends ChangeNotifier {
     _prune();
   }
 
-  String _newId() => 'pl-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_idCounter++}';
+  String newId() => 'pl-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_idCounter++}';
 
   Playlist create({String name = 'New playlist'}) {
-    final p = Playlist(id: _newId(), name: name);
+    final p = Playlist(id: newId(), name: name);
     _lists = [..._lists, p];
     _changed();
     return p;
+  }
+
+  /// Adds [p] with its own id, or replaces the playlist that has that id (an import).
+  void importPlaylist(Playlist p) {
+    final i = _lists.indexWhere((x) => x.id == p.id);
+    _lists = i < 0 ? [..._lists, p] : ([..._lists]..[i] = p);
+    _changed();
   }
 
   void update(Playlist p) {
@@ -55,7 +62,7 @@ class PlaylistsController extends ChangeNotifier {
     final src = byId(id);
     if (src == null) return null;
     final copy = Playlist(
-      id: _newId(),
+      id: newId(),
       name: '${src.name} copy',
       songIds: src.songIds,
       pauseSeconds: src.pauseSeconds,

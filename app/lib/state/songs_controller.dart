@@ -29,19 +29,26 @@ class SongsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  String _newId() =>
+  String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_idCounter++}';
 
   /// Creates a song with one sensible starting section and returns it.
   Song create({String name = 'New song'}) {
     final song = Song(
-      id: _newId(),
+      id: newId(),
       name: name,
       sections: const [SongSection(name: 'Intro', bars: 8, countInBars: 1)],
     );
     _songs = [..._songs, song];
     _changed();
     return song;
+  }
+
+  /// Adds [song] with its own id, or replaces the song that has that id (an import).
+  void importSong(Song song) {
+    final i = _songs.indexWhere((s) => s.id == song.id);
+    _songs = i < 0 ? [..._songs, song] : ([..._songs]..[i] = song);
+    _changed();
   }
 
   void update(Song song) {
@@ -55,7 +62,7 @@ class SongsController extends ChangeNotifier {
     final src = byId(id);
     if (src == null) return null;
     final copy = Song(
-      id: _newId(),
+      id: newId(),
       name: '${src.name} copy',
       sections: src.sections,
       loop: src.loop,

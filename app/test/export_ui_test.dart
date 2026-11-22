@@ -54,7 +54,7 @@ Future<Rig> open(
   if (viaList) {
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Export…'));
+    await tester.tap(find.text('Export audio…'));
   } else {
     await tester.tap(find.text(song.name));
     await tester.pumpAndSettle();

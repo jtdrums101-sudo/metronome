@@ -7,6 +7,7 @@ import 'section_strip.dart';
 import '../export/song_exporter.dart';
 import 'export_page.dart';
 import 'breakpoints.dart';
+import 'share_actions.dart';
 import 'song_editor_page.dart';
 
 /// Songs: a list to create, play, duplicate and delete from. On a phone, tapping a
@@ -17,7 +18,9 @@ class SongsPage extends StatefulWidget {
     required this.songs,
     required this.metronome,
     required this.exporter,
+    required this.share,
   });
+  final ShareActions share;
   final SongExporter exporter;
   final SongsController songs;
   final MetronomeController metronome;
@@ -81,6 +84,7 @@ class _SongsPageState extends State<SongsPage> {
             onPlay: () => metronome.activeSong?.id == s.id ? metronome.stop() : metronome.playSong(s),
             onDuplicate: () => songs.duplicate(s.id),
             onExport: () => _export(context, s),
+            onShare: () => widget.share.shareSong(context, s),
             onDelete: () => _confirmDelete(context, s),
           ),
           const SizedBox(height: 10),
@@ -110,6 +114,7 @@ class _SongsPageState extends State<SongsPage> {
                       child: Row(
                         children: [
                           Expanded(child: Text('Songs', style: t.textTheme.headlineMedium)),
+                          TransferMenu(actions: widget.share),
                           FilledButton.icon(
                             key: const Key('new-song'),
                             style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -178,11 +183,16 @@ class _SongsPageState extends State<SongsPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: songs.songs.isEmpty
-                  ? _Empty(onCreate: () => _create(context, wide: false))
+                  ? _Empty(
+                      onCreate: () => _create(context, wide: false),
+                      onImport: () => widget.share.importFile(context))
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                       children: [
-                        Text('Songs', style: t.textTheme.headlineMedium),
+                        Row(children: [
+                          Expanded(child: Text('Songs', style: t.textTheme.headlineMedium)),
+                          TransferMenu(actions: widget.share),
+                        ]),
                         const SizedBox(height: 4),
                         Text('Sections with their own tempo, meter, bars and count-in.',
                             style: t.textTheme.bodyMedium
@@ -200,8 +210,9 @@ class _SongsPageState extends State<SongsPage> {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.onCreate});
+  const _Empty({required this.onCreate, required this.onImport});
   final VoidCallback onCreate;
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -228,6 +239,12 @@ class _Empty extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Create your first song'),
           ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('import-empty'),
+            onPressed: onImport,
+            child: const Text('Import from file…'),
+          ),
         ],
       ),
     );
@@ -243,10 +260,12 @@ class _SongTile extends StatelessWidget {
     required this.onPlay,
     required this.onDuplicate,
     required this.onExport,
+    required this.onShare,
     required this.onDelete,
   });
 
   final VoidCallback onExport;
+  final VoidCallback onShare;
   final Song song;
   final bool selected;
   final bool playing;
@@ -292,10 +311,12 @@ class _SongTile extends StatelessWidget {
                     onSelected: (v) => switch (v) {
                       'dup' => onDuplicate(),
                       'exp' => onExport(),
+                      'share' => onShare(),
                       _ => onDelete(),
                     },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'exp', child: Text('Export…')),
+                      PopupMenuItem(value: 'share', child: Text('Share…')),
+                      PopupMenuItem(value: 'exp', child: Text('Export audio…')),
                       PopupMenuItem(value: 'dup', child: Text('Duplicate')),
                       PopupMenuItem(value: 'del', child: Text('Delete')),
                     ],

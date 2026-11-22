@@ -8,6 +8,7 @@ import '../state/songs_controller.dart';
 import 'breakpoints.dart';
 import 'metronome_page.dart';
 import 'playlists_page.dart';
+import 'share_actions.dart';
 import 'songs_page.dart';
 import 'sounds_page.dart';
 
@@ -21,7 +22,9 @@ class HomeShell extends StatefulWidget {
     required this.playlists,
     required this.runner,
     required this.exporter,
+    required this.share,
   });
+  final ShareActions share;
   final SongExporter exporter;
   final MetronomeController controller;
   final SongsController songs;
@@ -39,8 +42,16 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       MetronomePage(controller: widget.controller),
-      SongsPage(songs: widget.songs, metronome: widget.controller, exporter: widget.exporter),
-      PlaylistsPage(playlists: widget.playlists, songs: widget.songs, runner: widget.runner),
+      SongsPage(
+          songs: widget.songs,
+          metronome: widget.controller,
+          exporter: widget.exporter,
+          share: widget.share),
+      PlaylistsPage(
+          playlists: widget.playlists,
+          songs: widget.songs,
+          runner: widget.runner,
+          share: widget.share),
       SoundsPage(controller: widget.controller),
     ];
     const destinations = [
