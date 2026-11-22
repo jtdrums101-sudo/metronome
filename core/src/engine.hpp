@@ -18,7 +18,7 @@ using SamplePtr = std::shared_ptr<const Sample>;
 struct RoleCfg {
   int soundId = 0;
   float semitones = 0;
-  float decayMs = 0;
+  float decayMs = 0;  // time to -20 dB; 0 = natural
   float gain = 1;
 };
 

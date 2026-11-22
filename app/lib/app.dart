@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'engine/metro_engine.dart';
+import 'engine/sound_library.dart';
 import 'state/metronome_controller.dart';
 import 'ui/home_shell.dart';
 
 class MetronomeApp extends StatefulWidget {
-  const MetronomeApp({super.key, required this.engine});
+  const MetronomeApp({super.key, required this.engine, required this.library});
   final MetroEngine engine;
+  final SoundLibrary library;
 
   @override
   State<MetronomeApp> createState() => _MetronomeAppState();
@@ -14,7 +16,7 @@ class MetronomeApp extends StatefulWidget {
 
 class _MetronomeAppState extends State<MetronomeApp> {
   late final MetronomeController controller =
-      MetronomeController(widget.engine);
+      MetronomeController(widget.engine, widget.library);
 
   @override
   void dispose() {
@@ -22,20 +24,57 @@ class _MetronomeAppState extends State<MetronomeApp> {
     super.dispose();
   }
 
-  ThemeData _theme(Brightness b) => ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF9A6B3F), // warm woodblock brown
-          brightness: b,
-        ),
-      );
-
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Metronome',
         debugShowCheckedModeBanner: false,
-        theme: _theme(Brightness.light),
-        darkTheme: _theme(Brightness.dark),
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: ThemeMode.dark, // dark by default; a toggle can come later
         home: HomeShell(controller: controller),
       );
+}
+
+const _seed = Color(0xFFD9944A); // warm woodblock amber
+
+ThemeData buildTheme(Brightness brightness) {
+  var cs = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+  if (brightness == Brightness.dark) {
+    // Near-black surfaces with an amber accent.
+    cs = cs.copyWith(
+      surface: const Color(0xFF0D0D0F),
+      surfaceContainerLowest: const Color(0xFF08080A),
+      surfaceContainerLow: const Color(0xFF121214),
+      surfaceContainer: const Color(0xFF18181B),
+      surfaceContainerHigh: const Color(0xFF202024),
+      surfaceContainerHighest: const Color(0xFF2A2A2F),
+      primary: const Color(0xFFE8A64F),
+      onPrimary: const Color(0xFF2B1A00),
+      primaryContainer: const Color(0xFF4A3414),
+      onPrimaryContainer: const Color(0xFFFFDDB3),
+      secondaryContainer: const Color(0xFF2B2822),
+      onSecondaryContainer: const Color(0xFFEADFD0),
+      tertiary: const Color(0xFF5CC8B8), // count-in highlight
+      outline: const Color(0xFF6E6A63),
+      outlineVariant: const Color(0xFF34322E),
+    );
+  }
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: cs,
+    scaffoldBackgroundColor: cs.surface,
+    cardTheme: CardThemeData(
+      color: cs.surfaceContainer,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: cs.surfaceContainerLowest,
+      indicatorColor: cs.primaryContainer,
+    ),
+  );
 }

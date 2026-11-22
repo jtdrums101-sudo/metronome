@@ -2,10 +2,12 @@
 //   (cd ../core && ./build.sh)   then   flutter test
 // Set METRO_CORE_LIB to override the library path.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/engine/ffi_engine.dart';
 import 'package:metronome_app/engine/models.dart';
+import 'package:metronome_app/engine/sound_library.dart';
 
 String? _libPath() {
   final env = Platform.environment['METRO_CORE_LIB'];
@@ -61,6 +63,44 @@ void main() {
         s2 += 60 / (60 + 60 * j / 8) * 48000;
       }
       expect((frames - (s1 + s2)).abs(), lessThan(3));
+    });
+
+    test('decay really shortens a recorded woodblock (real samples, real engine)', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final lib = await SoundLibrary.load(e);
+      final wb = lib.bySlug('woodblock-classic')!.engineId;
+      // one 4/4 bar at 40 bpm: first beat at 0, next one 1.5 s later
+      e.setSong(const [Section(bars: 1, bpmStart: 40, num: 4, den: 4)]);
+      final dir = Directory.systemTemp.createTempSync('metro_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      List<double> render(double decayMs) {
+        for (final r in SoundRole.values) {
+          e.setRole(r, RoleSettings(soundId: wb, decayMs: decayMs));
+        }
+        final path = '${dir.path}/d${decayMs.round()}.wav';
+        e.exportWav(path);
+        final b = File(path).readAsBytesSync();
+        final bd = ByteData.sublistView(b);
+        final frames = (b.length - 44) ~/ 4;
+        return [for (var i = 0; i < frames; i++) bd.getInt16(44 + i * 4, Endian.little) / 32768.0];
+      }
+
+      double energy(List<double> x, int fromMs, int toMs) {
+        var acc = 0.0;
+        for (var i = fromMs * 48; i < toMs * 48; i++) {
+          acc += x[i] * x[i];
+        }
+        return acc;
+      }
+
+      final natural = render(0);
+      final tight = render(60);
+      expect(energy(natural, 0, 30), greaterThan(0.01), reason: 'the hit is audible');
+      // the attack is untouched, the ring (120-300 ms) is strongly damped
+      expect(energy(tight, 0, 5) / energy(natural, 0, 5), greaterThan(0.7));
+      expect(energy(natural, 120, 300), greaterThan(1e-5), reason: 'natural sound rings');
+      expect(energy(tight, 120, 300) / energy(natural, 120, 300), lessThan(0.01));
     });
 
     test('endless songs cannot be exported', () {

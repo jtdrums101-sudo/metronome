@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/metro_engine.dart';
 import '../engine/models.dart';
+import '../engine/sound_library.dart';
 import 'meter.dart';
 
 const minBpm = 20;
@@ -11,7 +12,9 @@ const maxBpm = 300;
 
 /// Holds the live metronome settings and keeps the engine in sync.
 class MetronomeController extends ChangeNotifier {
-  MetronomeController(this.engine) {
+  MetronomeController(this.engine, this.library)
+      : _defaults = defaultRolesFor(library) {
+    _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
       engine.setRole(e.key, e.value);
     }
@@ -19,6 +22,8 @@ class MetronomeController extends ChangeNotifier {
   }
 
   final MetroEngine engine;
+  final SoundLibrary library;
+  final Map<SoundRole, RoleSettings> _defaults;
 
   int _bpm = 120;
   int _num = 4;
@@ -29,7 +34,7 @@ class MetronomeController extends ChangeNotifier {
   int _countInBars = 1;
   bool _playing = false;
   Position _pos = const Position();
-  final Map<SoundRole, RoleSettings> _roles = Map.of(defaultRoles);
+  late final Map<SoundRole, RoleSettings> _roles;
   final List<DateTime> _taps = [];
   Timer? _poll;
 
@@ -43,7 +48,7 @@ class MetronomeController extends ChangeNotifier {
   bool get playing => _playing;
   Position get position => _pos;
   RoleSettings role(SoundRole r) => _roles[r]!;
-  List<String> get soundNames => engine.soundNames;
+  RoleSettings defaultFor(SoundRole r) => _defaults[r]!;
 
   // ---- tempo
 

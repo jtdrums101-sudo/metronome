@@ -1,0 +1,4 @@
+Sounds are derived from the Versilian Community Sample Library (VCSL),
+released under CC0 1.0 Universal (public domain).
+https://github.com/sgossner/VCSL
+Edits: mixed to mono, trimmed, loudness-matched and faded.

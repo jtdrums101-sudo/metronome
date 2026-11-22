@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'metro_engine.dart';
 import 'models.dart';
 
@@ -12,9 +14,18 @@ class FakeEngine implements MetroEngine {
   Position pos = const Position();
   bool disposed = false;
 
+  final List<String> names = ['Placeholder A', 'Placeholder B'];
+  final List<int> loadedLengths = [];
+
   @override
-  List<String> get soundNames =>
-      const ['Woodblock', 'Click', 'Beep', 'Cowbell', 'Hi-hat'];
+  List<String> get soundNames => names;
+
+  @override
+  int loadSound(String name, Float32List samples, int sampleRate) {
+    names.add(name);
+    loadedLengths.add(samples.length);
+    return names.length - 1;
+  }
 
   @override
   void setRole(SoundRole role, RoleSettings settings) => roles[role] = settings;

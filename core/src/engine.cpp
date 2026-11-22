@@ -72,8 +72,9 @@ void Player::trigger(int role, float gain, int delay) {
   v.s = cfg_.sounds[r.soundId];
   v.step = std::pow(2.0, r.semitones / 12.0) * v.s->rate / double(sr_);
   v.gain = r.gain * gain * cfg_.masterGain;
+  // decayMs is the time to fade by 20 dB (amplitude x0.1); 0 = natural.
   v.envMul = r.decayMs > 0
-                 ? float(std::exp(-std::log(1000.0) / (r.decayMs * 0.001 * sr_)))
+                 ? float(std::exp(-std::log(10.0) / (r.decayMs * 0.001 * sr_)))
                  : 1.0f;
   v.delay = delay;
   if (voices_.size() >= 64) voices_.erase(voices_.begin());

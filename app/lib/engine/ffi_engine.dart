@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
@@ -95,6 +96,11 @@ class FfiEngine implements MetroEngine {
   late final _soundName = _lib.lookupFunction<
       Pointer<Utf8> Function(Pointer<Void>, Int32),
       Pointer<Utf8> Function(Pointer<Void>, int)>('metro_sound_name');
+  late final _loadSound = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<Float>, Int32, Int32, Pointer<Utf8>),
+      int Function(Pointer<Void>, Pointer<Float>, int, int, Pointer<Utf8>)>(
+    'metro_load_sound',
+  );
   late final _setRole = _lib.lookupFunction<
       Int32 Function(Pointer<Void>, Int32, Int32, Float, Float, Float),
       int Function(Pointer<Void>, int, int, double, double, double)>(
@@ -131,6 +137,22 @@ class FfiEngine implements MetroEngine {
 
   @override
   List<String> get soundNames => _soundNames;
+
+  @override
+  int loadSound(String name, Float32List samples, int sampleRate) {
+    final buf = calloc<Float>(samples.length);
+    final cName = name.toNativeUtf8();
+    try {
+      buf.asTypedList(samples.length).setAll(0, samples);
+      final id = _loadSound(_engine, buf, samples.length, sampleRate, cName);
+      if (id < 0) throw EngineException('Could not load sound "$name"');
+      _soundNames.add(name);
+      return id;
+    } finally {
+      calloc.free(buf);
+      calloc.free(cName);
+    }
+  }
 
   @override
   void setRole(SoundRole role, RoleSettings s) {

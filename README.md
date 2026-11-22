@@ -14,13 +14,19 @@ Working and tested:
   with presets and accent grouping, subdivision, count-in, beat indicator,
   Sounds tab (sound/pitch/decay/volume per role, preview, reset).
 
-Not built yet: songs/sections editor, playlists + on-device storage, real sample
-library (current sounds are generated placeholders), export UI, background
-playback service on Android, ads.
+- Sound library: 22 real recordings (6 woodblocks, claves, log drums, cowbells,
+  agogo, hi-hats, cajon, clap) from VCSL (CC0). Rebuild with
+  `python3 -I tools/prepare_sounds.py <raw_dir> app/assets/sounds`; credits in
+  `app/assets/sounds/CREDITS.txt`.
+- Decay = time for the sound to fade 20 dB; the far right of the slider is the
+  recording untouched. Dark theme by default.
+
+Not built yet: songs/sections editor, playlists + on-device storage, export UI,
+background playback service on Android, ads.
 
 ## Tests (macOS)
-    cd core && ./build.sh                 # 116 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # 21 tests, incl. real-engine FFI tests
+    cd core && ./build.sh                 # 117 engine checks, builds libmetronome_core.dylib
+    cd ../app && flutter test             # 29 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC
@@ -46,7 +52,8 @@ once background playback is added.
 - Windows/Android native builds are wired up but NOT yet built or run by me
   (developed on macOS without Android SDK or Windows).
 - Setters and the audio callback share a mutex (microsecond sections); make lock-free later.
-- Decay can shorten a recorded sample but not lengthen it past its natural tail.
+- Decay can shorten a recorded sample but not lengthen it past its natural tail
+  (a gentle tail-extension could be added later).
 - Position display leads audible output by about one audio buffer.
 - `package:flutter/material.dart` is flagged deprecated in Flutter 3.50 (info
   only, still works); migrate to `material_ui` later.

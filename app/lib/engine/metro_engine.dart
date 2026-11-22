@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'models.dart';
 
 /// The app talks to audio only through this interface, so the UI can be
@@ -5,6 +7,9 @@ import 'models.dart';
 abstract class MetroEngine {
   /// Names of all available sounds, indexed by sound id.
   List<String> get soundNames;
+
+  /// Adds a mono sample and returns its sound id (throws on failure).
+  int loadSound(String name, Float32List samples, int sampleRate);
 
   void setRole(SoundRole role, RoleSettings settings);
   void setSong(List<Section> sections, {bool loop = false});

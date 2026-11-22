@@ -213,11 +213,13 @@ static void test_pitch_and_decay() {
     float m = 0; for (int i = a; i < b; ++i) m = std::max(m, std::fabs(v[2 * i])); return m;
   };
   CHECK(maxIn(longT, 3000, 4000) > 0.5f, "natural keeps ringing");
-  CHECK(maxIn(shortT, 3000, 4000) < 0.001f, "50 ms decay is silent by 68 ms: %f", maxIn(shortT, 3000, 4000));
+  // decay = time to -20 dB: at 50 ms the level is x0.1, at 136 ms about x0.002
+  float at68 = maxIn(shortT, 3000, 4000);
+  CHECK(at68 > 0.01f && at68 < 0.06f, "50 ms decay is ~-20 dB by 68 ms: %f", at68);
+  CHECK(maxIn(shortT, 6000, 6500) < 0.003f, "and nearly silent by 136 ms: %f", maxIn(shortT, 6000, 6500));
   CHECK(maxIn(shortT, 0, 200) > 0.5f, "attack intact");
-  // a 200 ms decay is audibly longer than 50 ms
   auto mid = run(0, 200);
-  CHECK(maxIn(mid, 3000, 4000) > 0.02f, "200 ms decay still audible at 70 ms");
+  CHECK(maxIn(mid, 3000, 4000) > 0.2f, "200 ms decay is still loud at 70 ms");
 }
 
 static void test_wav_export() {

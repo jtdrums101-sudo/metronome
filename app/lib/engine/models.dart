@@ -28,7 +28,7 @@ class RoleSettings {
   /// -24..24 semitones.
   final double semitones;
 
-  /// Time to fade to -60 dB in milliseconds. 0 = the sound's natural decay.
+  /// Time to fade by 20 dB in milliseconds. 0 = the sound's natural decay.
   final double decayMs;
 
   /// 0..2 (1 = unity).
@@ -58,15 +58,6 @@ class RoleSettings {
   @override
   int get hashCode => Object.hash(soundId, semitones, decayMs, gain);
 }
-
-/// Defaults; the built-in placeholder sounds are ids 0 woodblock, 3 cowbell.
-const Map<SoundRole, RoleSettings> defaultRoles = {
-  SoundRole.accent: RoleSettings(soundId: 0, semitones: 4, gain: 1.0),
-  SoundRole.beat: RoleSettings(soundId: 0, gain: 0.9),
-  SoundRole.sub: RoleSettings(soundId: 0, semitones: -3, gain: 0.5),
-  SoundRole.countInAccent: RoleSettings(soundId: 3, gain: 1.0),
-  SoundRole.countInBeat: RoleSettings(soundId: 3, semitones: -2, gain: 0.8),
-};
 
 /// One song section. Mirrors MetroSection in the C API.
 class Section {

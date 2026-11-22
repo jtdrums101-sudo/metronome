@@ -1,0 +1,134 @@
+[
+  {
+    "id": "woodblock-classic",
+    "name": "Woodblock - Classic",
+    "category": "Woodblock",
+    "file": "woodblock-classic.wav"
+  },
+  {
+    "id": "woodblock-bright",
+    "name": "Woodblock - Bright",
+    "category": "Woodblock",
+    "file": "woodblock-bright.wav"
+  },
+  {
+    "id": "woodblock-warm",
+    "name": "Woodblock - Warm",
+    "category": "Woodblock",
+    "file": "woodblock-warm.wav"
+  },
+  {
+    "id": "woodblock-soft",
+    "name": "Woodblock - Soft",
+    "category": "Woodblock",
+    "file": "woodblock-soft.wav"
+  },
+  {
+    "id": "woodblock-light",
+    "name": "Woodblock - Light",
+    "category": "Woodblock",
+    "file": "woodblock-light.wav"
+  },
+  {
+    "id": "woodblock-high",
+    "name": "Woodblock - High",
+    "category": "Woodblock",
+    "file": "woodblock-high.wav"
+  },
+  {
+    "id": "claves-warm",
+    "name": "Claves - Warm",
+    "category": "Wood",
+    "file": "claves-warm.wav"
+  },
+  {
+    "id": "claves-bright",
+    "name": "Claves - Bright",
+    "category": "Wood",
+    "file": "claves-bright.wav"
+  },
+  {
+    "id": "claves-dry",
+    "name": "Claves - Dry",
+    "category": "Wood",
+    "file": "claves-dry.wav"
+  },
+  {
+    "id": "log-drum-high",
+    "name": "Log Drum - High",
+    "category": "Wood",
+    "file": "log-drum-high.wav"
+  },
+  {
+    "id": "log-drum-low",
+    "name": "Log Drum - Low",
+    "category": "Wood",
+    "file": "log-drum-low.wav"
+  },
+  {
+    "id": "slapstick",
+    "name": "Slapstick",
+    "category": "Wood",
+    "file": "slapstick.wav"
+  },
+  {
+    "id": "cowbell-open",
+    "name": "Cowbell - Open",
+    "category": "Metal",
+    "file": "cowbell-open.wav"
+  },
+  {
+    "id": "cowbell-muted",
+    "name": "Cowbell - Muted",
+    "category": "Metal",
+    "file": "cowbell-muted.wav"
+  },
+  {
+    "id": "cowbell-deep",
+    "name": "Cowbell - Deep",
+    "category": "Metal",
+    "file": "cowbell-deep.wav"
+  },
+  {
+    "id": "agogo-high",
+    "name": "Agogo - High",
+    "category": "Metal",
+    "file": "agogo-high.wav"
+  },
+  {
+    "id": "agogo-low",
+    "name": "Agogo - Low",
+    "category": "Metal",
+    "file": "agogo-low.wav"
+  },
+  {
+    "id": "brake-drum",
+    "name": "Brake Drum",
+    "category": "Metal",
+    "file": "brake-drum.wav"
+  },
+  {
+    "id": "hihat-closed",
+    "name": "Hi-Hat - Closed",
+    "category": "Cymbal",
+    "file": "hihat-closed.wav"
+  },
+  {
+    "id": "hihat-tight",
+    "name": "Hi-Hat - Tight",
+    "category": "Cymbal",
+    "file": "hihat-tight.wav"
+  },
+  {
+    "id": "cajon",
+    "name": "Cajon",
+    "category": "Drum",
+    "file": "cajon.wav"
+  },
+  {
+    "id": "clap",
+    "name": "Clap",
+    "category": "Hand",
+    "file": "clap.wav"
+  }
+]

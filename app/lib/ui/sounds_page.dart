@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../engine/models.dart';
+import '../state/decay_scale.dart';
 import '../state/metronome_controller.dart';
 
 /// Per-role sound choice with pitch, decay and volume.
@@ -48,7 +49,7 @@ class _RoleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final s = controller.role(role);
-    final names = controller.soundNames;
+    final sounds = controller.library.entries;
     void update(RoleSettings n) => controller.updateRole(role, n);
 
     return Card(
@@ -86,8 +87,8 @@ class _RoleCard extends StatelessWidget {
               expandedInsets: EdgeInsets.zero,
               label: const Text('Sound'),
               dropdownMenuEntries: [
-                for (var i = 0; i < names.length; i++)
-                  DropdownMenuEntry(value: i, label: names[i]),
+                for (final e in sounds)
+                  DropdownMenuEntry(value: e.engineId, label: e.name),
               ],
               onSelected: (v) {
                 if (v == null) return;
@@ -106,13 +107,14 @@ class _RoleCard extends StatelessWidget {
               onChangeEnd: (_) => controller.previewRole(role),
             ),
             _LabeledSlider(
+              key: Key('decay-${role.name}'),
               label: 'Decay',
-              value: s.decayMs,
+              value: decayMsToSlider(s.decayMs),
               min: 0,
-              max: 600,
-              divisions: 60,
-              text: s.decayMs == 0 ? 'Natural' : '${s.decayMs.round()} ms',
-              onChanged: (v) => update(s.copyWith(decayMs: v)),
+              max: 1,
+              divisions: 20,
+              text: decayLabel(s.decayMs),
+              onChanged: (v) => update(s.copyWith(decayMs: sliderToDecayMs(v))),
               onChangeEnd: (_) => controller.previewRole(role),
             ),
             _LabeledSlider(
@@ -128,7 +130,7 @@ class _RoleCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => update(defaultRoles[role]!),
+                onPressed: () => update(controller.defaultFor(role)),
                 child: const Text('Reset'),
               ),
             ),
@@ -141,6 +143,7 @@ class _RoleCard extends StatelessWidget {
 
 class _LabeledSlider extends StatelessWidget {
   const _LabeledSlider({
+    super.key,
     required this.label,
     required this.value,
     required this.min,

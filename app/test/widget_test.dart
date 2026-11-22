@@ -3,13 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/app.dart';
 import 'package:metronome_app/engine/fake_engine.dart';
 import 'package:metronome_app/engine/models.dart';
+import 'controller_test.dart' show testLibrary;
 
 Future<FakeEngine> pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   final engine = FakeEngine();
-  await tester.pumpWidget(MetronomeApp(engine: engine));
+  await tester.pumpWidget(MetronomeApp(engine: engine, library: testLibrary));
   return engine;
 }
 
@@ -67,14 +68,28 @@ void main() {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MetronomeApp(engine: FakeEngine()));
-    await tester.tap(find.widgetWithText(ChoiceChip, '12/8'));
+    await tester.pumpWidget(MetronomeApp(engine: FakeEngine(), library: testLibrary));
+    final chip = find.widgetWithText(ChoiceChip, '12/8');
+    await tester.ensureVisible(chip);
     await tester.pump();
+    expect(tester.takeException(), isNull, reason: 'before selecting 12/8');
+    await tester.tap(chip);
+    await tester.pump();
+    expect(tester.takeException(), isNull, reason: 'after selecting 12/8');
+    expect(find.byKey(const Key('signature-value')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('signature-value'))).data, '12/8');
     for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'tab $tab');
+      // lists build lazily: scroll to the very bottom so every card is laid out
+      final lists = find.byType(ListView);
+      if (lists.evaluate().isNotEmpty) {
+        await tester.drag(lists.hitTestable().first, const Offset(0, -5000));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'bottom of $tab');
+      }
     }
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sounds tab previews a role and edits its pitch', (tester) async {

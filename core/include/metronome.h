@@ -68,7 +68,7 @@ METRO_API const char* metro_sound_name(MetroEngine* e, int32_t id);
 METRO_API int32_t metro_load_sound(MetroEngine* e, const float* data, int32_t frames,
                                    int32_t srcRate, const char* name);
 
-/* pitch in semitones (-24..24), decayMs = time to -60 dB (0 = natural), gain 0..2 */
+/* pitch in semitones (-24..24), decayMs = time to fade -20 dB (0 = natural), gain 0..2 */
 METRO_API int32_t metro_set_role(MetroEngine* e, int32_t role, int32_t soundId,
                                  float semitones, float decayMs, float gain);
 

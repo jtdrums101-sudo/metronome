@@ -332,10 +332,13 @@ class _CountInCard extends StatelessWidget {
         value: c.countInEnabled,
         onChanged: c.setCountInEnabled,
       ),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 8,
         children: [
           const Text('Bars before starting'),
-          const Spacer(),
           SegmentedButton<int>(
             showSelectedIcon: false,
             segments: const [

@@ -1,8 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metronome_app/engine/fake_engine.dart';
 import 'package:metronome_app/engine/models.dart';
+import 'package:metronome_app/engine/sound_library.dart';
 import 'package:metronome_app/state/meter.dart';
 import 'package:metronome_app/state/metronome_controller.dart';
+
+const testLibrary = SoundLibrary([
+  SoundEntry(slug: 'woodblock-classic', name: 'Woodblock', category: 'Woodblock', engineId: 0),
+  SoundEntry(slug: 'cowbell-open', name: 'Cowbell', category: 'Metal', engineId: 1),
+  SoundEntry(slug: 'claves-dry', name: 'Claves', category: 'Wood', engineId: 2),
+]);
 
 void main() {
   late FakeEngine engine;
@@ -10,7 +17,7 @@ void main() {
 
   setUp(() {
     engine = FakeEngine();
-    c = MetronomeController(engine);
+    c = MetronomeController(engine, testLibrary);
   });
   tearDown(() => c.dispose());
 
