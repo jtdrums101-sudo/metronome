@@ -61,9 +61,7 @@ include(flutter/generated_plugins.cmake)
 # next to the executable so dart:ffi can load metronome_core.dll.
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../core" "${CMAKE_BINARY_DIR}/metronome_core")
 add_dependencies(${BINARY_NAME} metronome_core)
-add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different
-          "$<TARGET_FILE:metronome_core>" "$<TARGET_FILE_DIR:${BINARY_NAME}>")
+# The DLL is copied next to the exe by the install() rule further down.
 
 
 # === Installation ===
