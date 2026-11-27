@@ -6,6 +6,8 @@ import '../state/songs_controller.dart';
 import 'section_strip.dart';
 import '../export/song_exporter.dart';
 import 'export_page.dart';
+import 'app_backdrop.dart';
+import 'batch_export_page.dart';
 import 'breakpoints.dart';
 import 'share_actions.dart';
 import 'song_editor_page.dart';
@@ -40,9 +42,15 @@ class _SongsPageState extends State<SongsPage> {
       setState(() => _selectedId = song.id);
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => SongEditorPage(
+    Navigator.of(context).push(backdropRoute(
+      (_) => SongEditorPage(
           songId: song.id, songs: songs, metronome: metronome, exporter: widget.exporter),
+    ));
+  }
+
+  void _exportMany(BuildContext context) {
+    Navigator.of(context).push(backdropRoute(
+      (_) => BatchExportPage(songs: songs, metronome: metronome, exporter: widget.exporter),
     ));
   }
 
@@ -50,8 +58,8 @@ class _SongsPageState extends State<SongsPage> {
       _open(context, songs.create(), wide: wide);
 
   void _export(BuildContext context, Song song) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ExportPage(song: song, metronome: metronome, exporter: widget.exporter),
+    Navigator.of(context).push(backdropRoute(
+      (_) => ExportPage(song: song, metronome: metronome, exporter: widget.exporter),
     ));
   }
 
@@ -114,7 +122,7 @@ class _SongsPageState extends State<SongsPage> {
                       child: Row(
                         children: [
                           Expanded(child: Text('Songs', style: t.textTheme.headlineMedium)),
-                          TransferMenu(actions: widget.share),
+                          TransferMenu(actions: widget.share, onExportAudio: () => _exportMany(context)),
                           FilledButton.icon(
                             key: const Key('new-song'),
                             style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -196,7 +204,7 @@ class _SongsPageState extends State<SongsPage> {
                       children: [
                         Row(children: [
                           Expanded(child: Text('Songs', style: t.textTheme.headlineMedium)),
-                          TransferMenu(actions: widget.share),
+                          TransferMenu(actions: widget.share, onExportAudio: () => _exportMany(context)),
                         ]),
                         const SizedBox(height: 4),
                         Text('Sections with their own tempo, meter, bars and count-in.',

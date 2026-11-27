@@ -306,7 +306,7 @@ class MetronomeController extends ChangeNotifier {
     } else {
       engine.start();
     }
-    final label = _activeSong != null ? 'Playing ${_activeSong!.name}' : 'ProBeatz is running';
+    final label = _activeSong != null ? 'Playing ${_activeSong!.name}' : 'Metronomex is running';
     unawaited(keeper.start(label: label));
     _playing = true;
     _pos = const Position();

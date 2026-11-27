@@ -113,7 +113,8 @@ ThemeData buildTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
     ),
     cardTheme: CardThemeData(
-      color: cs.surfaceContainer,
+      // a touch see-through, so the backdrop shows faintly behind cards
+      color: cs.surfaceContainer.withValues(alpha: 0.9),
       elevation: 0,
       margin: EdgeInsets.zero,
       surfaceTintColor: Colors.transparent,

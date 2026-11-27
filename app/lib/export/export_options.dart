@@ -105,3 +105,39 @@ String sanitizeFileName(String name, {String fallback = 'song'}) {
   if (reserved.contains(s.toLowerCase())) s = '_$s';
   return s.length > 100 ? s.substring(0, 100) : s;
 }
+
+/// Largest set of songs exported into one file: the whole file is built in memory and
+/// handed to the system's save dialog, so it has to stay modest.
+const maxBatchBytes = 400 * 1024 * 1024;
+
+/// Rough total size of exporting [songs] with [o] (FLAC is guessed at a ninth of WAV).
+int estimatedBatchBytes(Iterable<Song> songs, ExportOptions o) {
+  var total = 0;
+  for (final s in songs) {
+    final exact = estimatedBytes(s, o);
+    if (exact != null) {
+      total += exact;
+    } else {
+      final wav = estimatedBytes(s, o.copyWith(format: o.format.bits > 16 ? ExportFormat.wav24 : ExportFormat.wav16));
+      total += ((wav ?? 0) * 0.12).round();
+    }
+  }
+  return total;
+}
+
+/// Unique file names for [names] (already safe stems): the second "Intro" becomes "Intro (2)".
+/// Case does not count, because Windows and most Android storage ignore it.
+List<String> uniqueStems(List<String> names) {
+  final used = <String>{};
+  final out = <String>[];
+  for (final n in names) {
+    var candidate = n;
+    var i = 2;
+    while (!used.add(candidate.toLowerCase())) {
+      candidate = '$n ($i)';
+      i++;
+    }
+    out.add(candidate);
+  }
+  return out;
+}

@@ -6,6 +6,7 @@ import '../state/playlist_runner.dart';
 import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
 import '../tuner/tuner_controller.dart';
+import 'app_backdrop.dart';
 import 'breakpoints.dart';
 import 'metronome_page.dart';
 import 'playlists_page.dart';
@@ -57,64 +58,80 @@ class _HomeShellState extends State<HomeShell> {
     final pages = <Widget>[
       MetronomePage(controller: widget.controller),
       SongsPage(
-          songs: widget.songs,
-          metronome: widget.controller,
-          exporter: widget.exporter,
-          share: widget.share),
+        songs: widget.songs,
+        metronome: widget.controller,
+        exporter: widget.exporter,
+        share: widget.share,
+      ),
       PlaylistsPage(
-          playlists: widget.playlists,
-          songs: widget.songs,
-          runner: widget.runner,
-          share: widget.share),
+        playlists: widget.playlists,
+        songs: widget.songs,
+        runner: widget.runner,
+        share: widget.share,
+        exporter: widget.exporter,
+      ),
       SoundsPage(controller: widget.controller),
-      if (widget.tuner != null) TunerPage(controller: widget.tuner!, active: _index == 4),
+      if (widget.tuner != null)
+        TunerPage(controller: widget.tuner!, active: _index == 4),
     ];
     final destinations = [
       (Icons.timer_outlined, Icons.timer, 'Metronome'),
       (Icons.queue_music_outlined, Icons.queue_music, 'Songs'),
       (Icons.playlist_play_outlined, Icons.playlist_play, 'Playlists'),
       (Icons.graphic_eq, Icons.graphic_eq, 'Sounds'),
-      if (widget.tuner != null) (Icons.music_note_outlined, Icons.music_note, 'Tuner'),
+      if (widget.tuner != null)
+        (Icons.music_note_outlined, Icons.music_note, 'Tuner'),
     ];
     final body = IndexedStack(index: _index, children: pages);
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= twoColumnBreakpoint) {
-        // Windows and tablets: navigation on the left, content beside it.
-        return Scaffold(
-          body: SafeArea(
-            child: Row(
-              children: [
-                NavigationRail(
-                  key: const Key('nav-rail'),
-                  selectedIndex: _index,
-                  onDestinationSelected: _select,
-                  labelType: NavigationRailLabelType.all,
-                  minWidth: 80,
-                  destinations: [
-                    for (final (icon, selected, label) in destinations)
-                      NavigationRailDestination(
-                          icon: Icon(icon), selectedIcon: Icon(selected), label: Text(label)),
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth >= twoColumnBreakpoint) {
+          // Windows and tablets: navigation on the left, content beside it.
+          return Scaffold(
+            body: AppBackdrop(
+              child: SafeArea(
+                child: Row(
+                  children: [
+                    NavigationRail(
+                      key: const Key('nav-rail'),
+                      selectedIndex: _index,
+                      onDestinationSelected: _select,
+                      labelType: NavigationRailLabelType.all,
+                      minWidth: 80,
+                      destinations: [
+                        for (final (icon, selected, label) in destinations)
+                          NavigationRailDestination(
+                            icon: Icon(icon),
+                            selectedIcon: Icon(selected),
+                            label: Text(label),
+                          ),
+                      ],
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: body),
                   ],
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(child: body),
-              ],
+              ),
             ),
+          );
+        }
+        return Scaffold(
+          body: AppBackdrop(child: SafeArea(child: body)),
+          bottomNavigationBar: NavigationBar(
+            key: const Key('nav-bar'),
+            selectedIndex: _index,
+            onDestinationSelected: _select,
+            destinations: [
+              for (final (icon, selected, label) in destinations)
+                NavigationDestination(
+                  icon: Icon(icon),
+                  selectedIcon: Icon(selected),
+                  label: label,
+                ),
+            ],
           ),
         );
-      }
-      return Scaffold(
-        body: SafeArea(child: body),
-        bottomNavigationBar: NavigationBar(
-          key: const Key('nav-bar'),
-          selectedIndex: _index,
-          onDestinationSelected: _select,
-          destinations: [
-            for (final (icon, selected, label) in destinations)
-              NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
-          ],
-        ),
-      );
-    });
+      },
+    );
   }
 }

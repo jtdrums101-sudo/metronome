@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../songs/song.dart';
@@ -30,6 +31,31 @@ class ExportResult {
   final Duration duration;
 }
 
+/// What exporting several songs produced.
+class BatchExportResult {
+  const BatchExportResult({
+    required this.savedTo,
+    required this.fileName,
+    required this.bytes,
+    required this.count,
+    required this.fileNames,
+    this.skipped = const [],
+  });
+
+  final String savedTo;
+
+  /// The file that was saved: a .zip, or the song's own file when only one was exported.
+  final String fileName;
+  final int bytes;
+  final int count;
+
+  /// The names of the files inside, one per song.
+  final List<String> fileNames;
+
+  /// Songs left out because they have no sections.
+  final List<String> skipped;
+}
+
 /// Renders a song (audio via the engine, MIDI directly) and hands it to the
 /// destination so the user can pick where it goes.
 class SongExporter {
@@ -51,21 +77,7 @@ class SongExporter {
       throw ExportException('Nothing to export: switch on the click, the voice count or the announcements.');
     }
     final fileName = '${sanitizeFileName(fileStem ?? song.name)}.${options.format.extension}';
-
-    final Uint8List bytes;
-    if (options.format == ExportFormat.midi) {
-      bytes = buildMidiClickTrack(song);
-    } else {
-      final dir = await _tempDir();
-      final temp = File('${dir.path}${Platform.pathSeparator}'
-          'metronome_export_${DateTime.now().microsecondsSinceEpoch}.${options.format.extension}');
-      try {
-        controller.renderSong(song, options, temp.path);
-        bytes = temp.readAsBytesSync(); // same thread as the render: nothing else is waiting
-      } finally {
-        if (temp.existsSync()) temp.deleteSync();
-      }
-    }
+    final bytes = await _render(song, options);
 
     final String? saved;
     try {
@@ -84,6 +96,102 @@ class SongExporter {
       fileName: fileName,
       bytes: bytes.length,
       duration: song.duration,
+    );
+  }
+
+  Future<Uint8List> _render(Song song, ExportOptions options) async {
+    if (options.format == ExportFormat.midi) return buildMidiClickTrack(song);
+    final dir = await _tempDir();
+    final temp = File('${dir.path}${Platform.pathSeparator}'
+        'metronome_export_${DateTime.now().microsecondsSinceEpoch}.${options.format.extension}');
+    try {
+      controller.renderSong(song, options, temp.path);
+      return temp.readAsBytesSync(); // same thread as the render: nothing else is waiting
+    } finally {
+      if (temp.existsSync()) temp.deleteSync();
+    }
+  }
+
+  /// Exports several songs with the same [options]. One song is saved as an ordinary file;
+  /// several are saved together in one .zip, each file named after its song.
+  ///
+  /// [onProgress] is told before each song starts; return true from [cancelled] to stop
+  /// between songs (nothing is saved then). Returns null if cancelled or if the user
+  /// backed out of the save dialog. Throws [ExportException] for what the user can fix.
+  Future<BatchExportResult?> exportMany(
+    List<Song> songs,
+    ExportOptions options, {
+    void Function(int done, int total, String songName)? onProgress,
+    bool Function()? cancelled,
+    String zipName = 'Metronomex songs',
+  }) async {
+    final usable = [for (final s in songs) if (s.sections.isNotEmpty) s];
+    final skipped = [for (final s in songs) if (s.sections.isEmpty) s.name.isEmpty ? 'Untitled' : s.name];
+    if (usable.isEmpty) throw ExportException('Choose at least one song that has sections.');
+    if (options.format.isAudio && !options.hasSound) {
+      throw ExportException('Nothing to export: switch on the click, the voice count or the announcements.');
+    }
+    if (estimatedBatchBytes(usable, options) > maxBatchBytes) {
+      throw ExportException(
+          'That is too much for one file (about ${formatBytes(estimatedBatchBytes(usable, options))}). '
+          'Choose FLAC or mono, or export fewer songs at a time.');
+    }
+
+    if (usable.length == 1) {
+      final r = await export(usable.single, options);
+      if (r == null) return null;
+      return BatchExportResult(
+        savedTo: r.savedTo,
+        fileName: r.fileName,
+        bytes: r.bytes,
+        count: 1,
+        fileNames: [r.fileName],
+        skipped: skipped,
+      );
+    }
+
+    final stems = uniqueStems([for (final s in usable) sanitizeFileName(s.name, fallback: 'Untitled')]);
+    final archive = Archive();
+    final names = <String>[];
+    for (var i = 0; i < usable.length; i++) {
+      onProgress?.call(i, usable.length, usable[i].name);
+      // let the screen show the progress before the (synchronous) render starts
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      if (cancelled?.call() ?? false) return null;
+      final Uint8List bytes;
+      try {
+        bytes = await _render(usable[i], options);
+      } on ExportException {
+        rethrow;
+      } catch (e) {
+        throw ExportException('Could not render "${usable[i].name}": $e');
+      }
+      final entry = '${stems[i]}.${options.format.extension}';
+      archive.addFile(ArchiveFile.noCompress(entry, bytes.length, bytes)); // audio does not shrink
+      names.add(entry);
+    }
+    onProgress?.call(usable.length, usable.length, '');
+    final zip = ZipEncoder().encodeBytes(archive);
+    final fileName = '${sanitizeFileName(zipName, fallback: 'songs')}.zip';
+    final String? saved;
+    try {
+      saved = await destination.save(
+        fileName: fileName,
+        bytes: zip,
+        mimeType: 'application/zip',
+        dialogTitle: 'Save ${usable.length} songs',
+      );
+    } catch (e) {
+      throw ExportException('Could not save the file: $e');
+    }
+    if (saved == null) return null;
+    return BatchExportResult(
+      savedTo: saved,
+      fileName: fileName,
+      bytes: zip.length,
+      count: usable.length,
+      fileNames: names,
+      skipped: skipped,
     );
   }
 }

@@ -236,7 +236,7 @@ class _SettingTile extends StatelessWidget {
     final t = Theme.of(context);
     final cs = t.colorScheme;
     return Material(
-      color: cs.surfaceContainer,
+      color: cs.surfaceContainer.withValues(alpha: 0.9),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: cs.outlineVariant),

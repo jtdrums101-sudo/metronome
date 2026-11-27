@@ -49,7 +49,7 @@ class ShareActions {
     }
     final d = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    return _send(context, b, 'ProBeatz ${d.year}-${two(d.month)}-${two(d.day)}', 'Share everything');
+    return _send(context, b, 'Metronomex ${d.year}-${two(d.month)}-${two(d.day)}', 'Share everything');
   }
 
   Future<void> importFile(BuildContext context) async {
@@ -178,8 +178,11 @@ class _OneLine extends StatelessWidget {
 
 /// The ⋮ menu on the Songs and Playlists headers.
 class TransferMenu extends StatelessWidget {
-  const TransferMenu({super.key, required this.actions});
+  const TransferMenu({super.key, required this.actions, this.onExportAudio});
   final ShareActions actions;
+
+  /// Opens the page that exports several songs as audio files at once.
+  final VoidCallback? onExportAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -189,10 +192,13 @@ class TransferMenu extends StatelessWidget {
       onSelected: (v) {
         if (v == 'import') actions.importFile(context);
         if (v == 'all') actions.shareAll(context);
+        if (v == 'export') onExportAudio?.call();
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'import', child: Text('Import from file…')),
-        PopupMenuItem(value: 'all', child: Text('Share everything…')),
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'import', child: Text('Import from file…')),
+        const PopupMenuItem(value: 'all', child: Text('Share everything…')),
+        if (onExportAudio != null)
+          const PopupMenuItem(value: 'export', child: Text('Export songs as audio…')),
       ],
     );
   }

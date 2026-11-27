@@ -5,8 +5,10 @@ import '../songs/song.dart';
 import '../state/metronome_controller.dart';
 import '../state/songs_controller.dart';
 import '../theme/app_theme.dart';
+import 'app_backdrop.dart';
 import 'breakpoints.dart';
 import 'export_page.dart';
+import 'keyboard.dart';
 import 'section_form.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
@@ -150,6 +152,9 @@ class _SongEditorPageState extends State<SongEditorPage> {
             TextFormField(
               key: const Key('section-name'),
               initialValue: _readSection(idx).name,
+              onTapOutside: closeKeyboard,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: closeKeyboard,
               onChanged: (v) => _updateSection(idx, _readSection(idx).copyWith(name: v)),
               decoration: const InputDecoration(labelText: 'Name', hintText: 'For example Verse'),
             ),
@@ -232,8 +237,8 @@ class _SongEditorPageState extends State<SongEditorPage> {
             tooltip: 'Export…',
             onPressed: song.sections.isEmpty
                 ? null
-                : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => ExportPage(
+                : () => Navigator.of(context).push(backdropRoute(
+                      (_) => ExportPage(
                           song: song, metronome: widget.metronome, exporter: widget.exporter),
                     )),
             icon: const Icon(Icons.file_download_outlined),
@@ -247,7 +252,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
         ];
 
         return Scaffold(
-          backgroundColor: widget.embedded ? Colors.transparent : null,
+          backgroundColor: Colors.transparent,
           appBar: widget.embedded ? null : AppBar(title: const Text('Edit song'), actions: actions),
           bottomNavigationBar: Material(
             color: t.colorScheme.surfaceContainerLowest,
@@ -345,6 +350,9 @@ class _SongEditorPageState extends State<SongEditorPage> {
                                 TextFormField(
                                   key: Key('section-name-$i'),
                                   initialValue: song.sections[i].name,
+                                  onTapOutside: closeKeyboard,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: closeKeyboard,
                                   onChanged: (v) => _updateSection(i, _readSection(i).copyWith(name: v)),
                                   decoration: const InputDecoration(
                                       labelText: 'Name', hintText: 'For example Verse'),
@@ -408,6 +416,9 @@ class _Header extends StatelessWidget {
               child: TextField(
                 key: const Key('song-name'),
                 controller: nameController,
+                onTapOutside: closeKeyboard,
+                textInputAction: TextInputAction.done,
+                onSubmitted: closeKeyboard,
                 onChanged: onName,
                 style: t.textTheme.headlineSmall,
                 decoration: const InputDecoration(labelText: 'Song name'),
@@ -547,6 +558,7 @@ class _SectionRow extends StatelessWidget {
                   ),
                   PopupMenuButton<String>(
                     tooltip: 'Section options',
+                    onOpened: closeKeyboard,
                     onSelected: (v) => v == 'dup' ? onDuplicate() : onDelete(),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'dup', child: Text('Duplicate section')),

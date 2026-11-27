@@ -97,7 +97,7 @@ void main() {
     final r = await pump(tester);
     await menu(tester, 'Share everything…');
     final name = r.transport.sent.keys.single;
-    expect(name, startsWith('ProBeatz 20'));
+    expect(name, startsWith('Metronomex 20'));
     expect(name, endsWith('.metro'));
     final back = ShareBundle.parse(r.transport.sent[name]!);
     expect(back.songs.length, 2);
@@ -195,7 +195,7 @@ void main() {
     final r = await pump(tester);
     r.transport.toPick = PickedFile(name: 'photo.jpg', bytes: Uint8List.fromList(utf8.encode('not json')));
     await menu(tester, 'Import from file…');
-    expect(find.text("That doesn't look like a ProBeatz file."), findsOneWidget);
+    expect(find.text("That doesn't look like a Metronomex file."), findsOneWidget);
     r.transport.toPick = null; // backed out of the picker
     await menu(tester, 'Import from file…');
     expect(find.byKey(const Key('import-dialog')), findsNothing);

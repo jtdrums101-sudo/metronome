@@ -76,7 +76,7 @@ class _TunerPageState extends State<TunerPage> with WidgetsBindingObserver {
           if (!groups.contains(tn.group)) groups.add(tn.group);
         }
         return ListView(
-          padding: const EdgeInsets.only(bottom: 16),
+          padding: EdgeInsets.only(bottom: 16 + sheetBottomInset(ctx)),
           shrinkWrap: true,
           children: [
             Padding(

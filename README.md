@@ -1,4 +1,4 @@
-# ProBeatz
+# Metronomex
 
 A metronome and click-track app.
 
@@ -43,7 +43,7 @@ Working and tested:
   (`file_picker`); the whole file is held in memory, so very large WAVs are flagged.
   MP3 is not offered: the usual encoder (LAME) is LGPL and needs a licensing decision.
 
-- Name and icon: the app is called ProBeatz. The icon is drawn by `tools/make_icon.py` into
+- Name and icon: the app is called Metronomex. The icon is drawn by `tools/make_icon.py` into
   `app/assets/icon/`; `cd app && dart run flutter_launcher_icons` writes the Android and
   Windows icons from it. Still to settle before a Play Store release: the Android application
   id (`com.example.metronome_app`), which cannot change once uploaded.
@@ -77,6 +77,17 @@ Working and tested:
   tones within 0.15 cent (usually 0.01), stiff noisy strings within 0.5 cent, every string of
   every tuning, 41 Hz to 1 kHz. The microphone is only on while the tab is open and the app is
   in front; opening the tab stops the metronome. Real phone microphones are noisier than these tests.
+- Export several songs at once: "Export songs as audio…" in the menu on the Songs and Playlists
+  screens. Choose the songs, choose the settings once (WAV / FLAC / MIDI, bit depth, sample rate,
+  stereo or mono, click / voice count / announcements), and every song is rendered with them. Files
+  are named after the songs (repeats become "Intro (2)"); several are saved together in one .zip
+  with a single save dialog, one song as an ordinary file. The zip is built in memory, so the
+  total is limited to about 400 MB (the page warns first; FLAC or mono keeps it small).
+- Background: a maroon-black gradient with a soft red glow, faint dial rings and a faded metronome
+  (`app/lib/ui/app_backdrop.dart`), one static layer behind every screen; cards are slightly see-through.
+- Android navigation bar: sheets and full-screen lists leave room for it (and for the keyboard);
+  `app/test/system_insets_test.dart` simulates it. Text fields close the keyboard on tap-outside / Done
+  (`app/lib/ui/keyboard.dart`), which also stops the keyboard from reappearing after a menu closes.
 - Sharing between devices: songs and playlists travel as a small `.metro` file (JSON,
   `app/lib/share/`). "Share…" on a song or playlist (a playlist brings its songs), or
   "Share everything…" from the menu on the Songs and Playlists screens; "Import from
@@ -95,7 +106,7 @@ detection for imported songs).
 
 ## Tests (macOS)
     cd core && ./build.sh                 # about 256 engine checks, builds libmetronome_core.dylib
-    cd ../app && flutter test             # about 290 tests, incl. real-engine FFI tests
+    cd ../app && flutter test             # about 370 tests, incl. real-engine FFI tests
     ./core/out/play_demo                  # live audio smoke test (3 bars)
 
 ## Run on the Windows test PC

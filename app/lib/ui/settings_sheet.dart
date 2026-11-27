@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
+/// Space a bottom sheet must leave at its foot: the system navigation bar when there is
+/// one (Android draws the app behind it), or the keyboard while it is open.
+/// ([MediaQuery.paddingOf] already shrinks as the keyboard comes up, so adding the two
+/// gives the right answer in both cases.)
+double sheetBottomInset(BuildContext context) =>
+    MediaQuery.paddingOf(context).bottom + MediaQuery.viewInsetsOf(context).bottom;
+
 /// A bottom sheet for editing one group of settings. [body] is rebuilt whenever
 /// [listenable] changes, so the sheet always shows live values.
 Future<void> showSettingsSheet(
@@ -23,7 +30,8 @@ Future<void> showSettingsSheet(
       builder: (ctx, _) {
         final t = Theme.of(ctx);
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          // clear of the system navigation bar (and the keyboard, when it is up)
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + sheetBottomInset(ctx)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,7 +81,7 @@ Future<({T value})?> showChoiceSheet<T>(
     builder: (ctx) {
       final t = Theme.of(ctx);
       return SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: EdgeInsets.only(bottom: 16 + sheetBottomInset(ctx)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

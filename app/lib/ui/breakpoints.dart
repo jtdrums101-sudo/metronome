@@ -20,5 +20,7 @@ Widget centeredColumn(
 ) =>
     LayoutBuilder(builder: (context, box) {
       final gutter = math.max(0.0, (box.maxWidth - maxWidth) / 2);
-      return build(padding + EdgeInsets.symmetric(horizontal: gutter));
+      // a screen without its own bottom bar must also stay clear of the system navigation bar
+      final bottom = MediaQuery.paddingOf(context).bottom;
+      return build(padding + EdgeInsets.fromLTRB(gutter, 0, gutter, bottom));
     });

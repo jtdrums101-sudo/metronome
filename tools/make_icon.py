@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the ProBeatz app icon: a bold metronome in the logo red on near-black.
+"""Draws the Metronomex app icon: a bold metronome in the logo red on near-black.
 
 Usage: python3 tools/make_icon.py app/assets/icon
 Writes icon.png (full square, for legacy launchers and Windows) and

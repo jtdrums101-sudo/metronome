@@ -114,7 +114,7 @@ class _MetronomeAppState extends State<MetronomeApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'ProBeatz',
+        title: 'Metronomex',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),

@@ -41,12 +41,12 @@ void main() {
     test('asks for notification permission once, then starts the service with the label', () async {
       final k = AndroidPlaybackKeeper();
       await k.start(label: 'Playing My song');
-      await k.start(label: 'ProBeatz is running');
+      await k.start(label: 'Metronomex is running');
       expect(calls.map((c) => c.method),
           ['requestNotificationPermission', 'start', 'start'],
           reason: 'permission is requested only the first time');
       expect(calls[1].arguments, {'text': 'Playing My song'});
-      expect(calls[2].arguments, {'text': 'ProBeatz is running'});
+      expect(calls[2].arguments, {'text': 'Metronomex is running'});
     });
 
     test('stop tells the service to stop', () async {
@@ -86,9 +86,9 @@ void main() {
 
     test('live metronome: start on play, stop on stop', () async {
       c.play();
-      expect(keeper.calls, ['start:ProBeatz is running']);
+      expect(keeper.calls, ['start:Metronomex is running']);
       c.stop();
-      expect(keeper.calls, ['start:ProBeatz is running', 'stop']);
+      expect(keeper.calls, ['start:Metronomex is running', 'stop']);
     });
 
     test('a song names itself in the notification', () {
@@ -105,7 +105,7 @@ void main() {
     test('switching from the metronome to a song restarts without a stop in between', () {
       c.play();
       c.playSong(const Song(id: 's', name: 'S', sections: [SongSection()]));
-      expect(keeper.calls, ['start:ProBeatz is running', 'start:Playing S']);
+      expect(keeper.calls, ['start:Metronomex is running', 'start:Playing S']);
       c.stop();
     });
 
@@ -122,7 +122,7 @@ void main() {
       final c2 = MetronomeController(FakeEngine(), testLibrary, keeper: k2);
       c2.play();
       c2.dispose();
-      expect(k2.calls, ['start:ProBeatz is running', 'stop']);
+      expect(k2.calls, ['start:Metronomex is running', 'stop']);
     });
   });
 }

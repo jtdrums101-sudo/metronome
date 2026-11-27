@@ -8,6 +8,7 @@ import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
 import '../theme/app_theme.dart';
 import 'breakpoints.dart';
+import 'keyboard.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
 
@@ -338,6 +339,9 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
                       child: TextField(
                         key: const Key('playlist-name'),
                         controller: _name,
+                        onTapOutside: closeKeyboard,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: closeKeyboard,
                         onChanged: (v) => _set(p.copyWith(name: v)),
                         decoration: const InputDecoration(labelText: 'Name'),
                       ),
@@ -385,6 +389,7 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
             ));
         if (widget.embedded) return body;
         return Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
             title: Text(p.name.isEmpty ? 'Playlist' : p.name),
             actions: [

@@ -5,6 +5,9 @@ import '../songs/song.dart';
 import '../state/playlist_runner.dart';
 import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
+import 'app_backdrop.dart';
+import '../export/song_exporter.dart';
+import 'batch_export_page.dart';
 import 'breakpoints.dart';
 import 'playlist_editor_page.dart';
 import 'share_actions.dart';
@@ -18,8 +21,10 @@ class PlaylistsPage extends StatefulWidget {
     required this.songs,
     required this.runner,
     required this.share,
+    required this.exporter,
   });
   final ShareActions share;
+  final SongExporter exporter;
   final PlaylistsController playlists;
   final SongsController songs;
   final PlaylistRunner runner;
@@ -38,9 +43,16 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       setState(() => _selectedId = p.id);
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PlaylistEditorPage(
+    Navigator.of(context).push(backdropRoute(
+      (_) => PlaylistEditorPage(
           playlistId: p.id, playlists: playlists, songs: widget.songs, runner: widget.runner),
+    ));
+  }
+
+  void _exportMany(BuildContext context) {
+    Navigator.of(context).push(backdropRoute(
+      (_) => BatchExportPage(
+          songs: widget.songs, metronome: widget.runner.controller, exporter: widget.exporter),
     ));
   }
 
@@ -149,7 +161,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                       child: Row(
                         children: [
                           Expanded(child: Text('Playlists', style: t.textTheme.headlineMedium)),
-                          TransferMenu(actions: widget.share),
+                          TransferMenu(actions: widget.share, onExportAudio: () => _exportMany(context)),
                           FilledButton.icon(
                             key: const Key('new-playlist'),
                             style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -254,7 +266,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                       children: [
                         Row(children: [
                           Expanded(child: Text('Playlists', style: t.textTheme.headlineMedium)),
-                          TransferMenu(actions: widget.share),
+                          TransferMenu(actions: widget.share, onExportAudio: () => _exportMany(context)),
                         ]),
                         const SizedBox(height: 4),
                         Text('Songs in order, played one after another.',
