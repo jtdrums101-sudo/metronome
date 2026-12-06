@@ -129,7 +129,8 @@ class FfiPitchSource implements PitchSource {
 
 /// A source you control from a test.
 class FakePitchSource implements PitchSource {
-  PitchReading reading = const PitchReading();
+  /// By default a quiet room: no pitch, a little noise.
+  PitchReading reading = const PitchReading(level: 0.001);
   bool canStart = true;
   bool running = false;
   int startCount = 0;
@@ -138,7 +139,7 @@ class FakePitchSource implements PitchSource {
   void hear(double frequency, {double clarity = 0.97, double level = 0.2}) =>
       reading = PitchReading(valid: true, frequency: frequency, clarity: clarity, level: level);
 
-  void silence() => reading = const PitchReading();
+  void silence() => reading = const PitchReading(level: 0.001);
 
   @override
   bool start() {

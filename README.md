@@ -77,6 +77,13 @@ Working and tested:
   tones within 0.15 cent (usually 0.01), stiff noisy strings within 0.5 cent, every string of
   every tuning, 41 Hz to 1 kHz. The microphone is only on while the tab is open and the app is
   in front; opening the tab stops the metronome. Real phone microphones are noisier than these tests.
+  Steadiness (`app/lib/tuner/tuner_controller.dart`): a ringing string fades into the room, and hum
+  or rumble can look like a clean tone, so the tuner learns how loud the room is (first half second,
+  then whenever no string rings), follows a note only while it is ~9.5 dB above the room, ignores the
+  pick's first 140 ms, treats a jump to another pitch as a new string only after a fresh pluck and a few
+  confirming readings, and holds (dimmed, "Held: pluck again") the last good reading when the string
+  fades instead of chasing noise. `test/tuner_stream_test.dart` streams plucks with decay, hum and
+  noise through the real detector to check this.
 - Export several songs at once: "Export songs as audio…" in the menu on the Songs and Playlists
   screens. Choose the songs, choose the settings once (WAV / FLAC / MIDI, bit depth, sample rate,
   stereo or mono, click / voice count / announcements), and every song is rendered with them. Files

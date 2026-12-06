@@ -39,6 +39,7 @@ class MetronomeApp extends StatefulWidget {
     this.microphone = const SystemMicrophonePermission(),
     this.tunerSettings,
     this.enableTuner,
+    this.tunerClock,
   });
   final MetroEngine engine;
   final SoundLibrary library;
@@ -69,6 +70,9 @@ class MetronomeApp extends StatefulWidget {
   /// Show the Tuner tab. By default: on Android, when there is a pitch source.
   final bool? enableTuner;
 
+  /// The tuner's clock (tests use a fake one; the app uses the real time).
+  final Duration Function()? tunerClock;
+
   @override
   State<MetronomeApp> createState() => _MetronomeAppState();
 }
@@ -92,6 +96,7 @@ class _MetronomeAppState extends State<MetronomeApp> {
           source: widget.pitchSource!,
           permission: widget.microphone,
           settings: widget.tunerSettings,
+          clock: widget.tunerClock,
         )
       : null;
   late final ShareActions share =

@@ -58,9 +58,11 @@ class _TunerPageState extends State<TunerPage> with WidgetsBindingObserver {
     final cents = c.cents;
     if (cents == null) return Theme.of(context).colorScheme.onSurfaceVariant;
     final a = cents.abs();
-    if (a <= TunerController.inTuneCents) return Palette.teal;
-    if (a <= 5) return Palette.sand;
-    return Palette.redTint;
+    final base = a <= TunerController.inTuneCents
+        ? Palette.teal
+        : (a <= 5 ? Palette.sand : Palette.redTint);
+    // a held reading (the string has faded) is dimmed: it is not live any more
+    return c.held ? base.withValues(alpha: 0.5) : base;
   }
 
   Future<void> _pickTuning() async {
@@ -444,7 +446,9 @@ class _Advice extends StatelessWidget {
     } else {
       final sign = cents > 0.05 ? '+' : (cents < -0.05 ? '−' : '');
       main = '$sign${cents.abs().toStringAsFixed(1)} ¢';
-      if (controller.inTune) {
+      if (controller.held) {
+        hint = 'Held: pluck again';
+      } else if (controller.inTune) {
         hint = 'In tune';
       } else if (cents < 0) {
         hint = 'Too low: tighten the string';

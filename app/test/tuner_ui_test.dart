@@ -21,10 +21,12 @@ class Rig {
   final FakeEngine engine;
   final MemoryTunerSettingsRepository settings;
 
-  /// Lets the tuner poll a few times.
-  Future<void> listen([int ms = 200]) async {
-    await tester.pump(Duration(milliseconds: ms));
-    await tester.pump(Duration(milliseconds: ms));
+  /// Lets the tuner take [ticks] readings (it reads every 40 ms). It needs a dozen to learn
+  /// the room, and a few more after a pluck before the note is shown.
+  Future<void> listen([int ticks = 12]) async {
+    for (var i = 0; i < ticks; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
   }
 
   /// Closes the app so the tuner's timer is gone before the test ends.
@@ -55,13 +57,14 @@ Future<Rig> pump(
     microphone: perm,
     tunerSettings: settings,
     enableTuner: enable,
+    tunerClock: () => Duration(milliseconds: tester.binding.clock.now().millisecondsSinceEpoch),
   ));
   await tester.pumpAndSettle();
   final rig = Rig(tester, source, perm, engine, settings);
   if (openTuner && enable) {
     await tester.tap(find.text('Tuner'));
     await tester.pump();
-    await rig.listen(50);
+    await rig.listen(16);
   }
   return rig;
 }
@@ -82,7 +85,7 @@ void main() {
     expect(r.source.running, isFalse);
     await tester.tap(find.text('Tuner'));
     await tester.pump();
-    await r.listen(50);
+    await r.listen(16);
     expect(r.perm.requests, 1);
     expect(r.source.running, isTrue);
     expect(text(tester, 'tuner-hz'), 'Play a string');
@@ -91,7 +94,7 @@ void main() {
     expect(r.source.running, isFalse, reason: 'the microphone is off outside the tuner');
     await tester.tap(find.text('Tuner'));
     await tester.pump();
-    await r.listen(50);
+    await r.listen(16);
     expect(r.source.running, isTrue);
     await r.finish();
   });
@@ -128,9 +131,24 @@ void main() {
     expect(text(tester, 'tuner-cents'), '−12.5 ¢');
     expect(text(tester, 'tuner-hint'), 'Too low: tighten the string');
     r.source.hear(frequencyOfMidi(45));
-    await r.listen();
+    await r.listen(30); // the display eases to the new pitch over a few readings
     expect(text(tester, 'tuner-cents'), '0.0 ¢');
     expect(text(tester, 'tuner-hint'), 'In tune');
+    await r.finish();
+  });
+
+  testWidgets('when the string fades the last reading is held, dimmed and labelled', (tester) async {
+    final r = await pump(tester);
+    r.source.hear(frequencyOfMidi(45) * pw2(5 / 1200));
+    await r.listen();
+    expect(text(tester, 'tuner-hint'), 'Too high: loosen the string');
+    r.source.silence();
+    await r.listen(14); // about half a second of nothing
+    expect(text(tester, 'tuner-cents'), '+5.0 ¢', reason: 'the number stays so it can be read');
+    expect(text(tester, 'tuner-hint'), 'Held: pluck again');
+    r.source.hear(frequencyOfMidi(45) * pw2(5 / 1200)); // plucked again
+    await r.listen(12);
+    expect(text(tester, 'tuner-hint'), 'Too high: loosen the string');
     await r.finish();
   });
 
@@ -208,7 +226,7 @@ void main() {
     r.perm.result = MicAccess.granted;
     await tester.tap(find.byKey(const Key('access-button')));
     await tester.pump();
-    await r.listen(50);
+    await r.listen(16);
     expect(find.byKey(const Key('tuner-note')), findsOneWidget);
     expect(r.perm.requests, 2);
     await r.finish();
@@ -249,7 +267,7 @@ void main() {
     expect(find.text('+50'), findsNothing, reason: 'labels are painted, not widgets');
     expect(tester.widget<CustomPaint>(find.byKey(const Key('tuner-gauge'))).painter, isNotNull);
     r.source.hear(frequencyOfMidi(45) * pw2(2 / 1200));
-    await r.listen(300);
+    await r.listen(30);
     expect(text(tester, 'tuner-cents'), '+2.0 ¢');
     await r.finish();
   });

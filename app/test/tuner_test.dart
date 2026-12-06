@@ -114,8 +114,42 @@ void main() {
     late FakeMicrophonePermission perm;
     late MemoryTunerSettingsRepository repo;
     late TunerController c;
+    var ms = 0;
+
+    /// Lets [n] readings go by (40 ms each, as in the app).
+    void step([int n = 1]) {
+      for (var i = 0; i < n; i++) {
+        ms += 40;
+        c.tick();
+      }
+    }
+
+    /// A quiet room: no pitch, a little noise.
+    void room([double level = 0.001]) => source.reading = PitchReading(valid: false, level: level);
+
+    /// A string is plucked and settles: the level jumps, the pitch is steady.
+    void pluck(double hz, {double level = 0.2, double clarity = 0.97}) =>
+        source.reading = PitchReading(valid: true, frequency: hz, clarity: clarity, level: level);
+
+    /// Plays a note that rings out: [seconds] of readings with the level dying away.
+    void ring(double hz, double seconds, {double level = 0.2, double decay = 1.2, double Function(int i)? junk}) {
+      final n = (seconds * 25).round();
+      for (var i = 0; i < n; i++) {
+        final l = level * math.exp(-decay * i * 0.04);
+        pluck(junk != null ? junk(i) : hz, level: l);
+        step();
+      }
+    }
+
+    /// The tuner is open and has listened to the room for a moment.
+    Future<void> open({double roomLevel = 0.001}) async {
+      await c.start();
+      room(roomLevel);
+      step(TunerController.warmUpTicks + 3);
+    }
 
     setUp(() async {
+      ms = 0;
       source = FakePitchSource();
       perm = FakeMicrophonePermission();
       repo = MemoryTunerSettingsRepository();
@@ -123,8 +157,8 @@ void main() {
         source: source,
         permission: perm,
         settings: repo,
-        pollInterval: const Duration(milliseconds: 5),
-        holdTime: const Duration(milliseconds: 120),
+        pollInterval: const Duration(hours: 1), // ticks are driven by hand
+        clock: () => Duration(milliseconds: ms),
       );
       await c.ready;
     });
@@ -172,18 +206,22 @@ void main() {
     });
 
     test('auto mode picks the nearest string and reports cents to it', () async {
-      await c.start();
-      source.hear(82.41 * pw2(7 / 1200)); // E2, 7 cents sharp
-      await wait();
+      await open();
+      pluck(frequencyOfMidi(40) * pw2(7 / 1200)); // E2, 7 cents sharp
+      step(12);
       expect(c.targetString, 0);
       expect(c.cents, closeTo(7.0, 0.1));
-      expect(c.frequency, closeTo(82.41 * pw2(7 / 1200), 0.01));
-      source.hear(110.0 * pw2(-12 / 1200)); // A2, 12 flat
-      await wait();
+      expect(c.frequency, closeTo(frequencyOfMidi(40) * pw2(7 / 1200), 0.01));
+      room();
+      step(3);
+      pluck(frequencyOfMidi(45) * pw2(-12 / 1200)); // A2, 12 flat
+      step(12);
       expect(c.targetString, 1);
       expect(c.cents, closeTo(-12.0, 0.2));
-      source.hear(329.63);
-      await wait();
+      room();
+      step(3);
+      pluck(frequencyOfMidi(64)); // E4
+      step(12);
       expect(c.targetString, 5);
       expect(c.cents!.abs(), lessThan(0.1));
       expect(c.inTune, isTrue);
@@ -191,26 +229,25 @@ void main() {
 
     test('the tuning decides which note each string is aimed at', () async {
       c.setTuning(tuningById('drop-d'));
-      await c.start();
-      source.hear(73.42); // D2
-      await wait();
+      await open();
+      pluck(frequencyOfMidi(38)); // D2
+      step(12);
       expect(c.targetString, 0);
       expect(c.cents!.abs(), lessThan(0.1), reason: 'D2 is in tune for the low string of drop D');
       c.setTuning(tuningById('standard-e'));
-      await wait();
+      step(2);
       expect(c.targetString, 0);
       expect(c.cents, closeTo(-200, 1), reason: 'in standard tuning D2 is a tone flat of E2');
     });
 
     test('a locked string is the target whatever you play', () async {
-      await c.start();
+      await open();
       c.lockString(2); // D3
-      source.hear(110.0); // A2
-      await wait();
+      pluck(frequencyOfMidi(45)); // A2
+      step(12);
       expect(c.targetString, 2);
       expect(c.cents, closeTo(-500, 1), reason: 'A2 is a fourth below D3');
       c.lockString(null);
-      await wait();
       expect(c.targetString, 1, reason: 'unlocked: nearest string again');
       c.lockString(99);
       expect(c.lockedString, isNull, reason: 'no such string');
@@ -223,11 +260,11 @@ void main() {
     });
 
     test('the reference pitch moves every target', () async {
-      await c.start();
+      await open();
       c.setReferenceHz(432);
       expect(c.targetFrequency(0), closeTo(frequencyOfMidi(40, referenceHz: 432), 1e-9));
-      source.hear(frequencyOfMidi(40, referenceHz: 432));
-      await wait();
+      pluck(frequencyOfMidi(40, referenceHz: 432));
+      step(12);
       expect(c.cents!.abs(), lessThan(0.05));
       c.setReferenceHz(1000);
       expect(c.referenceHz, maxReferenceHz);
@@ -238,86 +275,200 @@ void main() {
     });
 
     test('the target does not flicker between two strings', () async {
-      await c.start();
-      source.hear(110.0);
-      await wait();
+      await open();
+      pluck(frequencyOfMidi(45));
+      step(12);
       expect(c.targetString, 1);
-      // 130 cents sharp of A2 is still nearer to A2 than D3 (500 cents above), and a note
-      // pushed towards another string only switches when that one is clearly nearer
-      source.hear(110.0 * pw2(130 / 1200));
-      await wait();
+      // bent well sharp of A2 is still nearer to A2 than to D3
+      for (var i = 1; i <= 30; i++) {
+        pluck(frequencyOfMidi(45) * pw2(i * 4 / 1200));
+        step();
+      }
       expect(c.targetString, 1);
-    });
-
-    test('stray readings are ignored, a new note is followed at once', () async {
-      await c.start();
-      source.hear(110.0);
-      await wait();
-      source.hear(55.0); // a one-off octave slip
-      await wait(12);
-      source.hear(110.0);
-      await wait();
-      expect(c.frequency, closeTo(110.0, 0.5));
-      source.hear(196.0);
-      await wait(30);
-      expect(c.frequency, closeTo(196.0, 0.5));
-      expect(c.targetString, 3);
     });
 
     test('unclear sounds are not shown', () async {
-      await c.start();
-      source.hear(110.0, clarity: 0.6);
-      await wait();
+      await open();
+      pluck(frequencyOfMidi(45), clarity: 0.6);
+      step(20);
       expect(c.hasSignal, isFalse);
       source.reading = const PitchReading(valid: false, level: 0.3);
-      await wait();
+      step(5);
       expect(c.hasSignal, isFalse);
       expect(c.level, closeTo(0.3, 0.01), reason: 'the level bar still moves');
     });
 
-    test('the last note stays for a moment after the string stops, then clears', () async {
+    test('nothing is shown while the tuner is still learning the room', () async {
       await c.start();
-      source.hear(110.0);
-      await wait();
-      source.silence();
-      await wait(40);
-      expect(c.hasSignal, isTrue, reason: 'held');
-      await wait(200);
+      pluck(frequencyOfMidi(45), level: 0.2);
+      step(TunerController.warmUpTicks - 1);
+      expect(c.hasSignal, isFalse, reason: 'half a second of listening first');
+      step(8);
+      expect(c.hasSignal, isTrue, reason: 'then a steady loud note is followed');
+    });
+
+    test('readings of no data at all (the detector has heard too little) are not taken for the room', () async {
+      await c.start();
+      source.reading = const PitchReading(); // level exactly 0: nothing heard yet
+      step(5);
+      room(0.02); // the real room: hum
+      step(TunerController.warmUpTicks + 2);
+      pluck(60.0, level: 0.02, clarity: 0.95); // hum looks like a clean 60 Hz tone
+      step(30);
+      expect(c.hasSignal, isFalse, reason: 'the room is a humming 0.02, so 60 Hz hum is not a note');
+    });
+
+    test('the pick\'s first moments do not move the display', () async {
+      await open();
+      // a pluck: the first 140 ms the string is still settling and the readings are junk
+      pluck(frequencyOfMidi(45) * pw2(300 / 1200), level: 0.3);
+      step(3);
+      expect(c.hasSignal, isFalse, reason: 'junk during the attack is ignored');
+      pluck(frequencyOfMidi(45), level: 0.25);
+      step(8);
+      expect(c.targetString, 1);
+      expect(c.cents!.abs(), lessThan(0.5));
+    });
+
+    test('while a string rings out the needle stays put, however the tail looks', () async {
+      await open(roomLevel: 0.002);
+      final rnd = math.Random(4);
+      // 6 s of ringing; after the first 1.5 s the readings are junk (clean-looking, random pitches)
+      ring(frequencyOfMidi(40) * pw2(12 / 1200), 1.5);
+      final settled = c.cents!;
+      expect(settled, closeTo(12, 0.3));
+      var worst = 0.0;
+      double? prev = c.cents;
+      final n = (4.5 * 25).round();
+      for (var i = 0; i < n; i++) {
+        final l = 0.2 * math.exp(-1.2 * (i + 38) * 0.04);
+        pluck(30 + rnd.nextDouble() * 800, level: l); // junk
+        step();
+        final now = c.cents;
+        if (now != null && prev != null) worst = math.max(worst, (now - prev).abs());
+        prev = now ?? prev;
+        if (now != null) expect((now - settled).abs(), lessThan(0.5), reason: 'tick $i');
+      }
+      expect(worst, lessThan(0.5), reason: 'no jumps');
+    });
+
+    test('hum louder than a fading note does not take over, nor appear later', () async {
+      await open(roomLevel: 0.02); // a humming room
+      pluck(60.0, level: 0.02, clarity: 0.97);
+      step(25);
+      expect(c.hasSignal, isFalse, reason: 'hum alone is not a note');
+      // a real pluck, then it fades into the hum, which now reads as a clean 60 Hz tone
+      ring(frequencyOfMidi(40), 1.0, level: 0.25, decay: 1.6);
+      expect(c.targetString, 0);
+      for (var i = 0; i < 200; i++) {
+        pluck(60.0, level: 0.02, clarity: 0.97);
+        step();
+        if (c.cents != null) expect(c.cents!.abs(), lessThan(1), reason: 'tick $i: still E2, never the hum');
+      }
+      expect(c.hasSignal, isFalse, reason: 'after a while the display is let go');
+    });
+
+    test('a new string is shown quickly after a new pluck', () async {
+      await open();
+      ring(frequencyOfMidi(40), 1.0);
+      expect(c.targetString, 0);
+      // the next string, plucked while the first still rings
+      pluck(frequencyOfMidi(45), level: 0.35);
+      var ticks = 0;
+      while (c.targetString != 1 && ticks < 40) {
+        step();
+        ticks++;
+      }
+      expect(c.targetString, 1);
+      expect(ticks * 40, lessThanOrEqualTo(400), reason: 'within about a third of a second');
+      expect(c.cents!.abs(), lessThan(0.2));
+    });
+
+    test('a different pitch with no new pluck is not believed at once', () async {
+      await open();
+      ring(frequencyOfMidi(40), 1.0, level: 0.2, decay: 0.2); // still ringing loudly
+      expect(c.targetString, 0);
+      // a stray reading of another pitch, a few times: ignored
+      for (var i = 0; i < 4; i++) {
+        pluck(frequencyOfMidi(52), level: 0.18);
+        step();
+      }
+      expect(c.targetString, 0);
+      expect(c.cents!.abs(), lessThan(1));
+    });
+
+    test('a single octave slip is ignored', () async {
+      await open();
+      pluck(frequencyOfMidi(45));
+      step(12);
+      pluck(frequencyOfMidi(33)); // octave down for one reading
+      step();
+      pluck(frequencyOfMidi(45));
+      step(4);
+      expect(c.frequency, closeTo(frequencyOfMidi(45), 0.05));
+    });
+
+    test('turning the peg is followed smoothly, without lag', () async {
+      await open();
+      // 1.5 s: a string 40 cents flat is tightened up to pitch
+      var worstLag = 0.0;
+      for (var i = 0; i <= 37; i++) {
+        final truth = -40.0 + i * (40.0 / 37);
+        pluck(frequencyOfMidi(45) * pw2(truth / 1200), level: 0.2 * math.exp(-0.15 * i * 0.04));
+        step();
+        if (i > 15) worstLag = math.max(worstLag, (c.cents! - truth).abs());
+      }
+      expect(worstLag, lessThan(4.0), reason: 'the display keeps up with the string');
+      expect(c.cents!.abs(), lessThan(4.0));
+    });
+
+    test('the last note is held for a moment after the string fades, then the display clears', () async {
+      await open();
+      ring(frequencyOfMidi(45), 1.5, decay: 3.0);
+      expect(c.hasSignal, isTrue);
+      room();
+      step(15); // 0.6 s
+      expect(c.hasSignal, isTrue, reason: 'held, so it can still be read');
+      expect(c.held, isTrue, reason: 'and it says so: this is not a live reading');
+      step(60); // 2.4 s later
       expect(c.hasSignal, isFalse);
       expect(c.cents, isNull);
       expect(c.targetString, isNull);
     });
 
+    test('a live reading is not marked as held', () async {
+      await open();
+      pluck(frequencyOfMidi(45));
+      step(12);
+      expect(c.held, isFalse);
+    });
+
     test('the gauge zooms in near the note, with some margin before it zooms out', () async {
-      await c.start();
-      source.hear(110.0 * pw2(30 / 1200));
-      await wait();
+      await open();
+      pluck(frequencyOfMidi(45) * pw2(30 / 1200));
+      step(12);
       expect(c.fineMode, isFalse);
-      source.hear(110.0 * pw2(5 / 1200));
-      await wait(30);
-      expect(c.fineMode, isTrue);
-      source.hear(110.0 * pw2(10 / 1200));
-      await wait(30);
-      expect(c.fineMode, isTrue, reason: '10 cents is inside the margin');
-      source.hear(110.0 * pw2(20 / 1200));
-      await wait(30);
-      expect(c.fineMode, isFalse);
+      for (final (cents, zoomed) in [(5.0, true), (10.0, true), (20.0, false)]) {
+        pluck(frequencyOfMidi(45) * pw2(cents / 1200));
+        step(12);
+        expect(c.fineMode, zoomed, reason: '$cents cents');
+      }
     });
 
     test('in tune means within one cent', () async {
-      await c.start();
-      source.hear(110.0 * pw2(0.8 / 1200));
-      await wait(30);
+      await open();
+      pluck(frequencyOfMidi(45) * pw2(0.8 / 1200));
+      step(12);
       expect(c.inTune, isTrue);
-      source.hear(110.0 * pw2(1.6 / 1200));
-      await wait(30);
+      pluck(frequencyOfMidi(45) * pw2(1.6 / 1200));
+      step(12);
       expect(c.inTune, isFalse);
     });
 
     test('choices are remembered', () async {
       c.setTuning(tuningById('drop-c'));
       c.setReferenceHz(442);
-      await wait();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(repo.settings.tuningId, 'drop-c');
       expect(repo.settings.referenceHz, 442);
       final c2 = TunerController(
