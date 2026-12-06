@@ -26,7 +26,11 @@ enum CueWord {
   breakSection('Break'),
   fill('Fill'),
   outro('Outro'),
-  end('End');
+  end('End'),
+  // added later, so they come last: songs store the name and the engine counts from 1
+  riff('Riff'),
+  breakdown('Breakdown'),
+  turnaround('Turnaround');
 
   const CueWord(this.label);
   final String label;
@@ -68,13 +72,12 @@ class RoleSettings {
     double? semitones,
     double? decayMs,
     double? gain,
-  }) =>
-      RoleSettings(
-        soundId: soundId ?? this.soundId,
-        semitones: semitones ?? this.semitones,
-        decayMs: decayMs ?? this.decayMs,
-        gain: gain ?? this.gain,
-      );
+  }) => RoleSettings(
+    soundId: soundId ?? this.soundId,
+    semitones: semitones ?? this.semitones,
+    decayMs: decayMs ?? this.decayMs,
+    gain: gain ?? this.gain,
+  );
 
   @override
   bool operator ==(Object other) =>

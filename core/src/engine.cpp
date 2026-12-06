@@ -161,8 +161,10 @@ void Player::emitNext(int64_t blockStart) {
   }
 
   int64_t frame = std::max<int64_t>(std::llround(c_.nextTime), blockStart);
-  const bool voiceOn = cfg_.voice.enabled;
-  if (!cfg_.voice.muteClick) triggerRole(role, g, frame, blockStart);
+  // "count-in only": the counting (and the click being muted for it) stops with the count-in
+  const bool voiceOn = cfg_.voice.enabled && (!cfg_.voice.countInOnly || ci);
+  const bool muted = cfg_.voice.muteClick && (!cfg_.voice.countInOnly || ci);
+  if (!muted) triggerRole(role, g, frame, blockStart);
   if (voiceOn && c_.sub == 0 && c_.beat < METRO_VOICE_WORDS) {
     const int id = cfg_.voice.words[c_.beat];
     if (id >= 0 && id < int(cfg_.sounds.size())) {
@@ -369,13 +371,14 @@ int32_t metro_set_sound_anchor(MetroEngine* e, int32_t soundId, float anchorMs) 
 }
 
 int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain, int32_t muteClick,
-                        const int32_t* soundIds, int32_t count) {
+                        int32_t countInOnly, const int32_t* soundIds, int32_t count) {
   if (count < 0 || count > METRO_VOICE_WORDS || (count > 0 && !soundIds)) return -1;
   std::lock_guard<std::mutex> l(e->m);
   VoiceCfg& v = e->p.config().voice;
   v.enabled = enabled != 0;
   v.gain = std::clamp(gain, 0.0f, 2.0f);
   v.muteClick = muteClick != 0;
+  v.countInOnly = countInOnly != 0;
   for (int i = 0; i < METRO_VOICE_WORDS; ++i) v.words[i] = i < count ? soundIds[i] : -1;
   return 0;
 }

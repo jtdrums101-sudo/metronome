@@ -7,8 +7,9 @@ import '../state/metronome_controller.dart';
 String voiceSummary(MetronomeController c) {
   final counting = c.voiceEnabled;
   final announcing = c.cuesEnabled && c.cuesAvailable;
-  if (counting && announcing) return 'Counting, sections';
-  if (counting) return 'Counting';
+  final what = c.voiceCountInOnly ? 'Count-in' : 'Counting';
+  if (counting && announcing) return '$what, sections';
+  if (counting) return what;
   if (announcing) return 'Sections';
   return 'Off';
 }
@@ -34,12 +35,25 @@ class VoiceSettings extends StatelessWidget {
             value: c.voiceEnabled,
             onChanged: c.setVoiceEnabled,
           ),
+        if (c.voiceAvailable)
+          SwitchListTile(
+            key: const Key('count-in-only-switch'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Only during the count-in'),
+            subtitle: const Text(
+              'Counts you in, then stays quiet while the song plays',
+            ),
+            value: c.voiceCountInOnly,
+            onChanged: c.voiceEnabled ? c.setVoiceCountInOnly : null,
+          ),
         if (c.cuesAvailable)
           SwitchListTile(
             key: const Key('cues-switch'),
             contentPadding: EdgeInsets.zero,
             title: const Text('Announce song sections'),
-            subtitle: const Text('Says "chorus", "break", … just before a section starts'),
+            subtitle: const Text(
+              'Says "chorus", "break", … just before a section starts',
+            ),
             value: c.cuesEnabled,
             onChanged: c.setCuesEnabled,
           ),
@@ -61,7 +75,9 @@ class VoiceSettings extends StatelessWidget {
               tooltip: 'Hear the voice',
               onPressed: !active
                   ? null
-                  : (c.voiceEnabled ? c.previewVoice : () => c.previewCue(CueWord.chorus)),
+                  : (c.voiceEnabled
+                        ? c.previewVoice
+                        : () => c.previewCue(CueWord.chorus)),
               icon: const Icon(Icons.record_voice_over),
             ),
           ],
@@ -78,4 +94,3 @@ class VoiceSettings extends StatelessWidget {
     );
   }
 }
-

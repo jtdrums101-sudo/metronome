@@ -11,7 +11,10 @@ import 'settings_sheet.dart';
 import 'voice_settings.dart';
 import 'tempo_dial.dart';
 
-Future<void> editTempo(BuildContext context, MetronomeController controller) async {
+Future<void> editTempo(
+  BuildContext context,
+  MetronomeController controller,
+) async {
   final text = TextEditingController(text: '${controller.bpm}');
   final result = await showDialog<int>(
     context: context,
@@ -22,14 +25,21 @@ Future<void> editTempo(BuildContext context, MetronomeController controller) asy
         autofocus: true,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(suffixText: 'BPM', helperText: '$minBpm – $maxBpm'),
+        decoration: const InputDecoration(
+          suffixText: 'BPM',
+          helperText: '$minBpm – $maxBpm',
+        ),
         onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v)),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(ctx, int.tryParse(text.text)),
-            child: const Text('Set')),
+          onPressed: () => Navigator.pop(ctx, int.tryParse(text.text)),
+          child: const Text('Set'),
+        ),
       ],
     ),
   );
@@ -46,17 +56,24 @@ class MetronomePage extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final c = controller;
-        return LayoutBuilder(builder: (context, box) {
-          final phone = box.maxWidth < phoneBreakpoint;
-          return Scaffold(
-            backgroundColor: Colors.transparent,
-            body: phone
-                ? _PhoneBody(controller: c, height: box.maxHeight)
-                : _WideBody(controller: c, twoColumns: box.maxWidth >= twoColumnBreakpoint),
-            // on a phone, Start / Stop is the button in the middle of the knob
-            bottomNavigationBar: phone ? null : _StartBar(controller: c, wide: true),
-          );
-        });
+        return LayoutBuilder(
+          builder: (context, box) {
+            final phone = box.maxWidth < phoneBreakpoint;
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: phone
+                  ? _PhoneBody(controller: c, height: box.maxHeight)
+                  : _WideBody(
+                      controller: c,
+                      twoColumns: box.maxWidth >= twoColumnBreakpoint,
+                    ),
+              // on a phone, Start / Stop is the button in the middle of the knob
+              bottomNavigationBar: phone
+                  ? null
+                  : _StartBar(controller: c, wide: true),
+            );
+          },
+        );
       },
     );
   }
@@ -84,7 +101,9 @@ class _StartBar extends StatelessWidget {
               child: FilledButton.icon(
                 key: const Key('play-button'),
                 onPressed: c.togglePlay,
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                ),
                 icon: Icon(c.playing ? Icons.stop : Icons.play_arrow),
                 label: Text(c.playing ? 'Stop' : 'Start'),
               ),
@@ -125,18 +144,27 @@ class _PhoneBody extends StatelessWidget {
               child: Semantics(
                 label: 'Tempo ${c.bpm} BPM. Tap to type a tempo',
                 excludeSemantics: true,
-                child: Text('${c.bpm}',
-                    softWrap: false,
-                    style: t.textTheme.displayLarge
-                        ?.copyWith(fontSize: 72, fontWeight: FontWeight.w500, height: 1.05)),
+                child: Text(
+                  '${c.bpm}',
+                  softWrap: false,
+                  style: t.textTheme.displayLarge?.copyWith(
+                    fontSize: 72,
+                    fontWeight: FontWeight.w500,
+                    height: 1.05,
+                  ),
+                ),
               ),
             ),
           ),
         ),
         Center(
-          child: Text('${tempoName(c.bpm)} · BPM',
-              key: const Key('tempo-name'),
-              style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          child: Text(
+            '${tempoName(c.bpm)} · BPM',
+            key: const Key('tempo-name'),
+            style: t.textTheme.titleSmall?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         _BeatIndicator(controller: c),
@@ -157,9 +185,15 @@ class _PhoneBody extends StatelessWidget {
                 key: const Key('play-button'),
                 width: dial * 0.44,
                 height: dial * 0.44,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Palette.red),
-                child: Icon(c.playing ? Icons.stop : Icons.play_arrow,
-                    size: dial * 0.22, color: Palette.onRed),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Palette.red,
+                ),
+                child: Icon(
+                  c.playing ? Icons.stop : Icons.play_arrow,
+                  size: dial * 0.22,
+                  color: Palette.onRed,
+                ),
               ),
             ),
           ),
@@ -169,7 +203,11 @@ class _PhoneBody extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             HoldRepeatButton(
-                icon: Icons.remove, label: 'Slower', size: 48, onStep: () => c.nudgeBpm(-1)),
+              icon: Icons.remove,
+              label: 'Slower',
+              size: 48,
+              onStep: () => c.nudgeBpm(-1),
+            ),
             const SizedBox(width: 20),
             OutlinedButton(
               key: const Key('tap-tempo'),
@@ -178,7 +216,11 @@ class _PhoneBody extends StatelessWidget {
             ),
             const SizedBox(width: 20),
             HoldRepeatButton(
-                icon: Icons.add, label: 'Faster', size: 48, onStep: () => c.nudgeBpm(1)),
+              icon: Icons.add,
+              label: 'Faster',
+              size: 48,
+              onStep: () => c.nudgeBpm(1),
+            ),
           ],
         ),
         const SizedBox(height: 18),
@@ -190,33 +232,56 @@ class _PhoneBody extends StatelessWidget {
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
             // grows with the system text size, so large fonts are never cut off
-            mainAxisExtent: 62 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+            mainAxisExtent:
+                62 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
           ),
           children: [
             _SettingTile(
               key: const Key('tile-meter'),
               label: 'Meter',
               value: '${c.num}/${c.den}',
-              onTap: () => _openSheet(context, c, 'Time signature', (c) => _SignatureBody(controller: c)),
+              onTap: () => _openSheet(
+                context,
+                c,
+                'Time signature',
+                (c) => _SignatureBody(controller: c),
+              ),
             ),
             _SettingTile(
               key: const Key('tile-subdivision'),
               label: 'Subdivision',
               value: c.subdiv == 1 ? 'Off' : '${c.subdiv} per beat',
-              onTap: () => _openSheet(context, c, 'Subdivision', (c) => _SubdivisionBody(controller: c)),
+              onTap: () => _openSheet(
+                context,
+                c,
+                'Subdivision',
+                (c) => _SubdivisionBody(controller: c),
+              ),
             ),
             _SettingTile(
               key: const Key('tile-count-in'),
               label: 'Count-in',
-              value: !c.countInEnabled ? 'Off' : (c.countInBars == 1 ? '1 bar' : '${c.countInBars} bars'),
-              onTap: () => _openSheet(context, c, 'Count-in', (c) => _CountInBody(controller: c)),
+              value: !c.countInEnabled
+                  ? 'Off'
+                  : (c.countInBars == 1 ? '1 bar' : '${c.countInBars} bars'),
+              onTap: () => _openSheet(
+                context,
+                c,
+                'Count-in',
+                (c) => _CountInBody(controller: c),
+              ),
             ),
             if (showVoice)
               _SettingTile(
                 key: const Key('tile-voice'),
                 label: 'Voice',
                 value: voiceSummary(c),
-                onTap: () => _openSheet(context, c, 'Voice', (c) => VoiceSettings(controller: c)),
+                onTap: () => _openSheet(
+                  context,
+                  c,
+                  'Voice',
+                  (c) => VoiceSettings(controller: c),
+                ),
               ),
           ],
         ),
@@ -226,7 +291,12 @@ class _PhoneBody extends StatelessWidget {
 }
 
 class _SettingTile extends StatelessWidget {
-  const _SettingTile({super.key, required this.label, required this.value, required this.onTap});
+  const _SettingTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
   final String label;
   final String value;
   final VoidCallback onTap;
@@ -242,24 +312,32 @@ class _SettingTile extends StatelessWidget {
         side: BorderSide(color: cs.outlineVariant),
       ),
       child: InkWell(
-        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label,
-                        style: t.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-                    Text(value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.textTheme.titleMedium),
-                  ],
+                // shrinks a little rather than overflowing on a small screen at a huge text size
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: t.textTheme.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(value, maxLines: 1, style: t.textTheme.titleMedium),
+                    ],
+                  ),
                 ),
               ),
               Icon(Icons.chevron_right, color: cs.outline),
@@ -277,9 +355,12 @@ Future<void> _openSheet(
   MetronomeController controller,
   String title,
   Widget Function(MetronomeController) body,
-) =>
-    showSettingsSheet(context,
-        title: title, listenable: controller, body: (_) => body(controller));
+) => showSettingsSheet(
+  context,
+  title: title,
+  listenable: controller,
+  body: (_) => body(controller),
+);
 
 // ----------------------------------------------------------------- wide layout
 
@@ -353,13 +434,21 @@ class _TempoSection extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
             child: Column(
               children: [
-                Text('${c.bpm}',
-                    key: const Key('bpm-value'),
-                    style: t.textTheme.displayLarge
-                        ?.copyWith(fontSize: 96, fontWeight: FontWeight.w300, height: 1.05)),
-                Text('BPM · ${tempoName(c.bpm)}',
-                    style: t.textTheme.titleMedium
-                        ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                Text(
+                  '${c.bpm}',
+                  key: const Key('bpm-value'),
+                  style: t.textTheme.displayLarge?.copyWith(
+                    fontSize: 96,
+                    fontWeight: FontWeight.w300,
+                    height: 1.05,
+                  ),
+                ),
+                Text(
+                  'BPM · ${tempoName(c.bpm)}',
+                  style: t.textTheme.titleMedium?.copyWith(
+                    color: t.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -368,7 +457,10 @@ class _TempoSection extends StatelessWidget {
         Row(
           children: [
             HoldRepeatButton(
-                icon: Icons.remove, label: 'Slower', onStep: () => c.nudgeBpm(-1)),
+              icon: Icons.remove,
+              label: 'Slower',
+              onStep: () => c.nudgeBpm(-1),
+            ),
             Expanded(
               child: Slider(
                 value: c.bpm.toDouble(),
@@ -380,7 +472,10 @@ class _TempoSection extends StatelessWidget {
               ),
             ),
             HoldRepeatButton(
-                icon: Icons.add, label: 'Faster', onStep: () => c.nudgeBpm(1)),
+              icon: Icons.add,
+              label: 'Faster',
+              onStep: () => c.nudgeBpm(1),
+            ),
           ],
         ),
         const SizedBox(height: 4),
@@ -422,7 +517,9 @@ class _BeatIndicator extends StatelessWidget {
                 color: i == active
                     ? (inCountIn ? cs.tertiary : cs.primary)
                     : cs.surfaceContainerHighest,
-                border: i == 0 ? Border.all(color: cs.outline, width: 1.5) : null,
+                border: i == 0
+                    ? Border.all(color: cs.outline, width: 1.5)
+                    : null,
               ),
             ),
         ],
@@ -447,10 +544,12 @@ class _Card extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Expanded(child: Text(title, style: t.textTheme.titleMedium)),
-              ?trailing,
-            ]),
+            Row(
+              children: [
+                Expanded(child: Text(title, style: t.textTheme.titleMedium)),
+                ?trailing,
+              ],
+            ),
             const SizedBox(height: 12),
             child,
           ],
@@ -469,8 +568,11 @@ class _SignatureCard extends StatelessWidget {
     final c = controller;
     return _Card(
       title: 'Time signature',
-      trailing: Text('${c.num}/${c.den}',
-          key: const Key('signature-value'), style: Theme.of(context).textTheme.titleLarge),
+      trailing: Text(
+        '${c.num}/${c.den}',
+        key: const Key('signature-value'),
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
       child: _SignatureBody(controller: c),
     );
   }
@@ -498,8 +600,10 @@ class _SubdivisionCard extends StatelessWidget {
   final MetronomeController controller;
 
   @override
-  Widget build(BuildContext context) =>
-      _Card(title: 'Subdivision', child: _SubdivisionBody(controller: controller));
+  Widget build(BuildContext context) => _Card(
+    title: 'Subdivision',
+    child: _SubdivisionBody(controller: controller),
+  );
 }
 
 class _SubdivisionBody extends StatelessWidget {
@@ -528,8 +632,12 @@ class _SubdivisionBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        Text('Quiet ticks between the beats: 2 = eighths, 3 = triplets, 4 = sixteenths.',
-            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        Text(
+          'Quiet ticks between the beats: 2 = eighths, 3 = triplets, 4 = sixteenths.',
+          style: t.textTheme.bodySmall?.copyWith(
+            color: t.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
@@ -577,7 +685,9 @@ class _CountInBars extends StatelessWidget {
             ButtonSegment(value: 4, label: Text('4')),
           ],
           selected: {c.countInBars},
-          onSelectionChanged: c.countInEnabled ? (s) => c.setCountInBars(s.first) : null,
+          onSelectionChanged: c.countInEnabled
+              ? (s) => c.setCountInBars(s.first)
+              : null,
         ),
       ],
     );
@@ -613,6 +723,8 @@ class _VoiceCard extends StatelessWidget {
   final MetronomeController controller;
 
   @override
-  Widget build(BuildContext context) =>
-      _Card(title: 'Voice', child: VoiceSettings(controller: controller));
+  Widget build(BuildContext context) => _Card(
+    title: 'Voice',
+    child: VoiceSettings(controller: controller),
+  );
 }

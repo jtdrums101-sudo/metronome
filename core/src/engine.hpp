@@ -27,6 +27,7 @@ struct RoleCfg {
 struct VoiceCfg {
   bool enabled = false;
   bool muteClick = false;
+  bool countInOnly = false;  // speak the counts during the count-in only
   float gain = 1.0f;
   int words[METRO_VOICE_WORDS];
   VoiceCfg() { for (int& w : words) w = -1; }

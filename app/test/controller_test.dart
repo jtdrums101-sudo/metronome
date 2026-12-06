@@ -4,10 +4,21 @@ import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/engine/sound_library.dart';
 import 'package:metronome_app/state/meter.dart';
 import 'package:metronome_app/state/metronome_controller.dart';
+import 'package:metronome_app/ui/voice_settings.dart' show voiceSummary;
 
 const testLibrary = SoundLibrary([
-  SoundEntry(slug: 'woodblock-classic', name: 'Woodblock', category: 'Woodblock', engineId: 0),
-  SoundEntry(slug: 'cowbell-open', name: 'Cowbell', category: 'Metal', engineId: 1),
+  SoundEntry(
+    slug: 'woodblock-classic',
+    name: 'Woodblock',
+    category: 'Woodblock',
+    engineId: 0,
+  ),
+  SoundEntry(
+    slug: 'cowbell-open',
+    name: 'Cowbell',
+    category: 'Metal',
+    engineId: 1,
+  ),
   SoundEntry(slug: 'claves-dry', name: 'Claves', category: 'Wood', engineId: 2),
 ]);
 
@@ -21,12 +32,15 @@ void main() {
   });
   tearDown(() => c.dispose());
 
-  test('pushes default roles and an endless 4/4 song to the engine on creation', () {
-    expect(engine.roles.length, SoundRole.values.length);
-    expect(engine.song.single.bars, 0);
-    expect(engine.song.single.bpmStart, 120);
-    expect(engine.song.single.countInBars, 0);
-  });
+  test(
+    'pushes default roles and an endless 4/4 song to the engine on creation',
+    () {
+      expect(engine.roles.length, SoundRole.values.length);
+      expect(engine.song.single.bars, 0);
+      expect(engine.song.single.bpmStart, 120);
+      expect(engine.song.single.countInBars, 0);
+    },
+  );
 
   test('bpm is clamped and forwarded', () {
     c.setBpm(5);
@@ -62,7 +76,11 @@ void main() {
     expect(engine.song.single.groups, isEmpty);
     c.setGroups([3, 2, 2]);
     c.setSignature(8, 8);
-    expect(c.groups, isEmpty, reason: 'changing the meter clears the old grouping');
+    expect(
+      c.groups,
+      isEmpty,
+      reason: 'changing the meter clears the old grouping',
+    );
     c.setSignature(6, 8);
     expect(c.groups, isEmpty);
     c.setSignature(4, 4);
@@ -71,7 +89,11 @@ void main() {
 
   test('8/8 is among the suggested signatures, next to 7/8 and 12/8', () {
     expect(meterPresets, contains((8, 8)));
-    expect(meterPresets.toSet().length, meterPresets.length, reason: 'no duplicates');
+    expect(
+      meterPresets.toSet().length,
+      meterPresets.length,
+      reason: 'no duplicates',
+    );
     final i = meterPresets.indexOf((8, 8));
     expect(meterPresets[i - 1], (7, 8));
     expect(meterPresets[i + 1], (12, 8));
@@ -102,7 +124,11 @@ void main() {
     late MetronomeController vc;
     setUp(() {
       e2 = FakeEngine();
-      vc = MetronomeController(e2, testLibrary, voice: const VoiceLibrary([10, 11, 12, 13]));
+      vc = MetronomeController(
+        e2,
+        testLibrary,
+        voice: const VoiceLibrary([10, 11, 12, 13]),
+      );
     });
     tearDown(() => vc.dispose());
 
@@ -129,6 +155,24 @@ void main() {
       expect(e2.voiceMuteClick, isFalse);
     });
 
+    test(
+      'counting during the count-in only reaches the engine and the summary',
+      () {
+        expect(
+          vc.voiceCountInOnly,
+          isFalse,
+          reason: 'counting through the song is the default',
+        );
+        vc.setVoiceEnabled(true);
+        vc.setVoiceCountInOnly(true);
+        expect(e2.voiceCountInOnly, isTrue);
+        expect(voiceSummary(vc), 'Count-in');
+        vc.setVoiceCountInOnly(false);
+        expect(e2.voiceCountInOnly, isFalse);
+        expect(voiceSummary(vc), 'Counting');
+      },
+    );
+
     test('muting the click is ignored while the voice is off', () {
       vc.setClickMuted(true);
       expect(vc.clickMuted, isFalse);
@@ -144,7 +188,11 @@ void main() {
   group('section cues', () {
     test('are on by default and handed to the engine with the words', () {
       final e2 = FakeEngine();
-      final cc = MetronomeController(e2, testLibrary, cues: const CueLibrary([7, 8, 9, 10, 11, 12, 13, 14, 15, 16]));
+      final cc = MetronomeController(
+        e2,
+        testLibrary,
+        cues: const CueLibrary([7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
+      );
       addTearDown(cc.dispose);
       expect(cc.cuesAvailable, isTrue);
       expect(cc.cuesEnabled, isTrue);

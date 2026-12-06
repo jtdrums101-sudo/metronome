@@ -1,5 +1,4 @@
-Spoken words are generated with the Piper "ljspeech" voice (MIT-licensed Piper TTS),
-trained on the public-domain LJ Speech dataset by Keith Ito.
-https://keithito.com/LJ-Speech-Dataset/
-https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+Spoken words are generated with the Kokoro 82M v1.0 text-to-speech model (Apache-2.0),
+voices "af_heart" and "af_nicole" blended.
+https://huggingface.co/hexgrad/Kokoro-82M
 Edits: trimmed, loudness-matched and faded.

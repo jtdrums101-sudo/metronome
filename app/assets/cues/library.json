@@ -48,5 +48,20 @@
     "key": "end",
     "label": "End",
     "file": "end.wav"
+  },
+  {
+    "key": "riff",
+    "label": "Riff",
+    "file": "riff.wav"
+  },
+  {
+    "key": "breakdown",
+    "label": "Breakdown",
+    "file": "breakdown.wav"
+  },
+  {
+    "key": "turnaround",
+    "label": "Turnaround",
+    "file": "turnaround.wav"
   }
 ]

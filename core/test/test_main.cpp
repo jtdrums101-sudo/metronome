@@ -367,6 +367,40 @@ static void test_voice() {
   CHECK(r.voiceLog().empty(), "voice off");
 }
 
+static void test_voice_count_in_only() {
+  std::printf("voice counting during the count-in only\n");
+  // 1 count-in bar + 2 song bars at 120 bpm: 12 beats in all, the first 4 are the count-in
+  Config c = voiceConfig({sec(2, 120, 4, 4, 1, 1)});
+  c.voice.countInOnly = true;
+  Player p(c, SR); p.enableEventLog(true); p.start(); runToEnd(p);
+  CHECK(p.voiceLog().size() == 4, "only the count-in is spoken: %zu", p.voiceLog().size());
+  for (size_t i = 0; i < p.voiceLog().size() && i < 4; ++i)
+    CHECK(p.voiceLog()[i].word == int(i), "count-in word %zu", i);
+
+  // no count-in in the song => nothing is spoken at all
+  Config n = voiceConfig({sec(2, 120, 4, 4)});
+  n.voice.countInOnly = true;
+  Player q(n, SR); q.enableEventLog(true); q.start(); runToEnd(q);
+  CHECK(q.voiceLog().empty(), "no count-in, no counting");
+
+  // with the click muted, the muting also ends with the count-in: the song is not silent
+  auto render = [&](bool countInOnly) {
+    Config m = voiceConfig({sec(1, 120, 4, 4, 1, 1)});
+    m.voice.muteClick = true;
+    m.voice.countInOnly = countInOnly;
+    Player r(m, SR); r.start();
+    return renderAll(r, 22050 * 8, 4096);
+  };
+  auto maxIn = [](const std::vector<float>& v, int64_t a, int64_t b) {
+    float m = 0; for (int64_t i = a; i < b; ++i) m = std::max(m, std::fabs(v[2 * i])); return m;
+  };
+  auto countInOnly = render(true);
+  // the song bar starts at beat 5 (frame 4 * 22050); no word is spoken there, so any sound is the click
+  CHECK(maxIn(countInOnly, 4 * 22050, 4 * 22050 + 40) > 0.05f,
+        "count-in only: the song after the count-in has its click");
+  CHECK(maxIn(countInOnly, 22050 - 1764 + 5, 22050 - 1764 + 400) > 0.3f, "count-in words are audible");
+}
+
 static void test_voice_audio() {
   std::printf("voice audio: mute click, early start, block invariance\n");
   auto render = [&](bool muteClick, int block) {
@@ -885,6 +919,7 @@ int main() {
   test_cue_audio();
   test_voice();
   test_voice_audio();
+  test_voice_count_in_only();
   test_pitch_and_decay();
   test_flac();
   test_export_options();

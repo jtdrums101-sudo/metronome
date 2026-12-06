@@ -15,17 +15,23 @@ abstract class MetroEngine {
   /// word's vowel. The engine starts the sound that early so it lands on the beat.
   void setSoundAnchor(int soundId, double anchorMs);
 
-  /// Voice counting. [wordIds][i] is the sound spoken on beat i+1.
+  /// Voice counting. [wordIds][i] is the sound spoken on beat i+1. With [countInOnly] the
+  /// counting (and [muteClick]) applies to the count-in alone; the song then has its plain click.
   void setVoice({
     required bool enabled,
     required double gain,
     required bool muteClick,
     required List<int> wordIds,
+    bool countInOnly = false,
   });
 
   /// Section announcements. [wordIds] holds one engine sound id per [CueWord],
   /// in enum order (-1 = not available).
-  void setCues({required bool enabled, required double gain, required List<int> wordIds});
+  void setCues({
+    required bool enabled,
+    required double gain,
+    required List<int> wordIds,
+  });
 
   /// Speak a section word now, for previews.
   void previewCue(CueWord cue);

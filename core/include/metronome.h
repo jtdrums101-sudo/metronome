@@ -31,7 +31,7 @@ enum {
 
 #define METRO_MAX_GROUPS 8
 #define METRO_VOICE_WORDS 16 /* spoken counts "one".."sixteen" */
-#define METRO_CUE_WORDS 10   /* spoken section names (intro, verse, ...) */
+#define METRO_CUE_WORDS 13   /* spoken section names (intro, verse, ...) */
 
 /* One section of a song. bpm is per denominator-note (6/8 @120 = 120 eighths/min). */
 typedef struct {
@@ -85,9 +85,11 @@ METRO_API int32_t metro_set_sound_anchor(MetroEngine* e, int32_t soundId, float 
 
 /* Voice counting: on every beat the word for that beat number is spoken.
  * soundIds[i] is the sound for beat i+1 (-1 = none), count <= METRO_VOICE_WORDS.
- * muteClick = no click (applies even when the voice count is off). gain 0..2. */
+ * muteClick = no click (applies even when the voice count is off). gain 0..2.
+ * countInOnly = the counting (and muteClick) applies to the count-in only; the song itself
+ * is then played with the plain click. */
 METRO_API int32_t metro_set_voice(MetroEngine* e, int32_t enabled, float gain,
-                                  int32_t muteClick, const int32_t* soundIds, int32_t count);
+                                  int32_t muteClick, int32_t countInOnly, const int32_t* soundIds, int32_t count);
 /* Section announcements: when a section has a cue, its word is spoken during the
  * last two beats of the bar before the section starts (for the first section: at
  * the very start). soundIds[i] is cue word i+1 (-1 = missing), count <= METRO_CUE_WORDS. */

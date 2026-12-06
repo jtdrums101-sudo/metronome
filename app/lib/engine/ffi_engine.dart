@@ -90,74 +90,151 @@ class FfiEngine implements MetroEngine {
   late final List<String> _soundNames;
   bool _disposed = false;
 
-  late final _create = _lib.lookupFunction<Pointer<Void> Function(Int32),
-      Pointer<Void> Function(int)>('metro_create');
-  late final _destroy = _lib.lookupFunction<Void Function(Pointer<Void>),
-      void Function(Pointer<Void>)>('metro_destroy');
-  late final _soundCount = _lib.lookupFunction<Int32 Function(Pointer<Void>),
-      int Function(Pointer<Void>)>('metro_sound_count');
-  late final _soundName = _lib.lookupFunction<
-      Pointer<Utf8> Function(Pointer<Void>, Int32),
-      Pointer<Utf8> Function(Pointer<Void>, int)>('metro_sound_name');
-  late final _loadSound = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Pointer<Float>, Int32, Int32, Pointer<Utf8>),
-      int Function(Pointer<Void>, Pointer<Float>, int, int, Pointer<Utf8>)>(
-    'metro_load_sound',
-  );
-  late final _setAnchor = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Int32, Float),
-      int Function(Pointer<Void>, int, double)>('metro_set_sound_anchor');
-  late final _setVoice = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Int32, Float, Int32, Pointer<Int32>, Int32),
-      int Function(Pointer<Void>, int, double, int, Pointer<Int32>, int)>(
-    'metro_set_voice',
-  );
-  late final _setCues = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Int32, Float, Pointer<Int32>, Int32),
-      int Function(Pointer<Void>, int, double, Pointer<Int32>, int)>('metro_set_cues');
-  late final _previewCue = _lib.lookupFunction<
-      Void Function(Pointer<Void>, Int32),
-      void Function(Pointer<Void>, int)>('metro_preview_cue');
-  late final _previewVoice = _lib.lookupFunction<
-      Void Function(Pointer<Void>, Int32),
-      void Function(Pointer<Void>, int)>('metro_preview_voice');
-  late final _setRole = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Int32, Int32, Float, Float, Float),
-      int Function(Pointer<Void>, int, int, double, double, double)>(
-    'metro_set_role',
-  );
-  late final _setSong = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Pointer<_NSection>, Int32, Int32),
-      int Function(Pointer<Void>, Pointer<_NSection>, int, int)>(
-    'metro_set_song',
-  );
-  late final _preview = _lib.lookupFunction<Void Function(Pointer<Void>, Int32),
-      void Function(Pointer<Void>, int)>('metro_preview');
-  late final _start = _lib.lookupFunction<Void Function(Pointer<Void>),
-      void Function(Pointer<Void>)>('metro_start');
-  late final _startAt = _lib.lookupFunction<Void Function(Pointer<Void>, Int32),
-      void Function(Pointer<Void>, int)>('metro_start_at');
-  late final _jumpTo = _lib.lookupFunction<Void Function(Pointer<Void>, Int32),
-      void Function(Pointer<Void>, int)>('metro_jump_to');
-  late final _stop = _lib.lookupFunction<Void Function(Pointer<Void>),
-      void Function(Pointer<Void>)>('metro_stop');
-  late final _isRunning = _lib.lookupFunction<Int32 Function(Pointer<Void>),
-      int Function(Pointer<Void>)>('metro_is_running');
-  late final _getPosition = _lib.lookupFunction<
-      Void Function(Pointer<Void>, Pointer<_NPosition>),
-      void Function(Pointer<Void>, Pointer<_NPosition>)>('metro_get_position');
-  late final _exportAudio = _lib.lookupFunction<
-      Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Int32, Int32, Int32, Pointer<Int64>),
-      int Function(Pointer<Void>, Pointer<Utf8>, int, int, int, int, Pointer<Int64>)>(
-    'metro_export',
-  );
-  late final _audioOpen = _lib.lookupFunction<
-      Pointer<Void> Function(Pointer<Void>, Int32),
-      Pointer<Void> Function(Pointer<Void>, int)>('metro_audio_open');
-  late final _audioClose = _lib.lookupFunction<Void Function(Pointer<Void>),
-      void Function(Pointer<Void>)>('metro_audio_close');
-  late final _audioLatency = _lib.lookupFunction<Int32 Function(Pointer<Void>),
-      int Function(Pointer<Void>)>('metro_audio_latency_ms');
+  late final _create = _lib
+      .lookupFunction<
+        Pointer<Void> Function(Int32),
+        Pointer<Void> Function(int)
+      >('metro_create');
+  late final _destroy = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)
+      >('metro_destroy');
+  late final _soundCount = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>),
+        int Function(Pointer<Void>)
+      >('metro_sound_count');
+  late final _soundName = _lib
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Void>, Int32),
+        Pointer<Utf8> Function(Pointer<Void>, int)
+      >('metro_sound_name');
+  late final _loadSound = _lib
+      .lookupFunction<
+        Int32 Function(
+          Pointer<Void>,
+          Pointer<Float>,
+          Int32,
+          Int32,
+          Pointer<Utf8>,
+        ),
+        int Function(Pointer<Void>, Pointer<Float>, int, int, Pointer<Utf8>)
+      >('metro_load_sound');
+  late final _setAnchor = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Int32, Float),
+        int Function(Pointer<Void>, int, double)
+      >('metro_set_sound_anchor');
+  late final _setVoice = _lib
+      .lookupFunction<
+        Int32 Function(
+          Pointer<Void>,
+          Int32,
+          Float,
+          Int32,
+          Int32,
+          Pointer<Int32>,
+          Int32,
+        ),
+        int Function(Pointer<Void>, int, double, int, int, Pointer<Int32>, int)
+      >('metro_set_voice');
+  late final _setCues = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Int32, Float, Pointer<Int32>, Int32),
+        int Function(Pointer<Void>, int, double, Pointer<Int32>, int)
+      >('metro_set_cues');
+  late final _previewCue = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Int32),
+        void Function(Pointer<Void>, int)
+      >('metro_preview_cue');
+  late final _previewVoice = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Int32),
+        void Function(Pointer<Void>, int)
+      >('metro_preview_voice');
+  late final _setRole = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Int32, Int32, Float, Float, Float),
+        int Function(Pointer<Void>, int, int, double, double, double)
+      >('metro_set_role');
+  late final _setSong = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<_NSection>, Int32, Int32),
+        int Function(Pointer<Void>, Pointer<_NSection>, int, int)
+      >('metro_set_song');
+  late final _preview = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Int32),
+        void Function(Pointer<Void>, int)
+      >('metro_preview');
+  late final _start = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)
+      >('metro_start');
+  late final _startAt = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Int32),
+        void Function(Pointer<Void>, int)
+      >('metro_start_at');
+  late final _jumpTo = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Int32),
+        void Function(Pointer<Void>, int)
+      >('metro_jump_to');
+  late final _stop = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)
+      >('metro_stop');
+  late final _isRunning = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>),
+        int Function(Pointer<Void>)
+      >('metro_is_running');
+  late final _getPosition = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Pointer<_NPosition>),
+        void Function(Pointer<Void>, Pointer<_NPosition>)
+      >('metro_get_position');
+  late final _exportAudio = _lib
+      .lookupFunction<
+        Int32 Function(
+          Pointer<Void>,
+          Pointer<Utf8>,
+          Int32,
+          Int32,
+          Int32,
+          Int32,
+          Pointer<Int64>,
+        ),
+        int Function(
+          Pointer<Void>,
+          Pointer<Utf8>,
+          int,
+          int,
+          int,
+          int,
+          Pointer<Int64>,
+        )
+      >('metro_export');
+  late final _audioOpen = _lib
+      .lookupFunction<
+        Pointer<Void> Function(Pointer<Void>, Int32),
+        Pointer<Void> Function(Pointer<Void>, int)
+      >('metro_audio_open');
+  late final _audioClose = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)
+      >('metro_audio_close');
+  late final _audioLatency = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>),
+        int Function(Pointer<Void>)
+      >('metro_audio_latency_ms');
 
   @override
   List<String> get soundNames => _soundNames;
@@ -190,14 +267,22 @@ class FfiEngine implements MetroEngine {
     required double gain,
     required bool muteClick,
     required List<int> wordIds,
+    bool countInOnly = false,
   }) {
     final ids = calloc<Int32>(wordIds.isEmpty ? 1 : wordIds.length);
     try {
       for (var i = 0; i < wordIds.length; i++) {
         ids[i] = wordIds[i];
       }
-      final rc = _setVoice(_engine, enabled ? 1 : 0, gain, muteClick ? 1 : 0, ids,
-          wordIds.length);
+      final rc = _setVoice(
+        _engine,
+        enabled ? 1 : 0,
+        gain,
+        muteClick ? 1 : 0,
+        countInOnly ? 1 : 0,
+        ids,
+        wordIds.length,
+      );
       if (rc != 0) throw EngineException('metro_set_voice failed ($rc)');
     } finally {
       calloc.free(ids);
@@ -205,7 +290,11 @@ class FfiEngine implements MetroEngine {
   }
 
   @override
-  void setCues({required bool enabled, required double gain, required List<int> wordIds}) {
+  void setCues({
+    required bool enabled,
+    required double gain,
+    required List<int> wordIds,
+  }) {
     final ids = calloc<Int32>(wordIds.isEmpty ? 1 : wordIds.length);
     try {
       for (var i = 0; i < wordIds.length; i++) {
@@ -227,13 +316,20 @@ class FfiEngine implements MetroEngine {
   @override
   void setRole(SoundRole role, RoleSettings s) {
     final rc = _setRole(
-        _engine, role.index, s.soundId, s.semitones, s.decayMs, s.gain);
+      _engine,
+      role.index,
+      s.soundId,
+      s.semitones,
+      s.decayMs,
+      s.gain,
+    );
     if (rc != 0) throw EngineException('metro_set_role failed ($rc)');
   }
 
   @override
   void setSong(List<Section> sections, {bool loop = false}) {
-    if (sections.isEmpty) throw EngineException('A song needs at least one section');
+    if (sections.isEmpty)
+      throw EngineException('A song needs at least one section');
     final arr = calloc<_NSection>(sections.length);
     try {
       for (var i = 0; i < sections.length; i++) {
@@ -307,7 +403,15 @@ class FfiEngine implements MetroEngine {
     final cPath = path.toNativeUtf8();
     final frames = calloc<Int64>();
     try {
-      final rc = _exportAudio(_engine, cPath, format.index, bits, sampleRate, channels, frames);
+      final rc = _exportAudio(
+        _engine,
+        cPath,
+        format.index,
+        bits,
+        sampleRate,
+        channels,
+        frames,
+      );
       if (rc != 0) {
         throw EngineException(switch (rc) {
           -1 => 'The song is empty',

@@ -23,13 +23,15 @@ Working and tested:
 - Decay = time for the sound to fade 20 dB; the far right of the slider is the
   recording untouched. Dark theme by default.
 
-- Voice: ONE voice for everything - the Piper "ljspeech" neural voice (trained on
-  the public-domain LJ Speech data). Spoken counts "one".."sixteen" on every
+- Voice: ONE voice for everything - the Kokoro 82M neural voice (Apache-2.0; "af_heart"
+  blended with the calmer "af_nicole"). Spoken counts "one".."sixteen" on every
   beat (also in the count-in, optional click mute; each word starts slightly
   early via a per-word anchor so its vowel lands on the beat) and section
   announcements (Intro, Verse, Pre-chorus, Chorus, Bridge, Solo, Break, Fill,
-  Outro, End) spoken in the last two beats before a section starts. Regenerate
-  with `tools/make_voice.py` (needs numpy + onnxruntime + the voice model).
+  Outro, End, Riff, Breakdown, Turnaround) spoken in the last two beats before a section starts. Regenerate
+  with `tools/make_voice.py` (needs numpy + onnxruntime + the Kokoro model files, see the script header).
+  "Only during the count-in" (Voice settings) counts you in by voice and then leaves the song with
+  the plain click (the same applies to exports).
   Words use hand-written pronunciations: check by ear. No subdivision words yet.
 - Songs: sections with bars, tempo (steady or gradual change), meter + accent
   grouping, subdivision and count-in; drag to reorder, repeat, play from the list

@@ -4,6 +4,7 @@ import 'package:metronome_app/app.dart';
 import 'package:metronome_app/engine/fake_engine.dart';
 import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/engine/sound_library.dart';
+
 import 'controller_test.dart' show testLibrary;
 
 Future<FakeEngine> pumpApp(WidgetTester tester) async {
@@ -32,22 +33,37 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
   });
 
-  testWidgets('time signature presets and grouping chips update the engine',
-      (tester) async {
+  testWidgets('time signature presets and grouping chips update the engine', (
+    tester,
+  ) async {
     final engine = await pumpApp(tester);
     await tester.tap(find.widgetWithText(ChoiceChip, '7/8'));
     await tester.pump();
     expect(find.text('7/8'), findsWidgets);
     expect(engine.song.single.num, 7);
     expect(engine.song.single.den, 8);
-    expect(engine.song.single.groups, isEmpty, reason: 'straight unless a grouping is picked');
-    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight'))).selected, isTrue);
+    expect(
+      engine.song.single.groups,
+      isEmpty,
+      reason: 'straight unless a grouping is picked',
+    );
+    expect(
+      tester
+          .widget<ChoiceChip>(find.byKey(const Key('group-straight')))
+          .selected,
+      isTrue,
+    );
     expect(find.text('2 + 2 + 3'), findsOneWidget);
 
     await tester.tap(find.text('3 + 2 + 2'));
     await tester.pump();
     expect(engine.song.single.groups, [3, 2, 2]);
-    expect(tester.widget<ChoiceChip>(find.byKey(const Key('group-straight'))).selected, isFalse);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.byKey(const Key('group-straight')))
+          .selected,
+      isFalse,
+    );
 
     await tester.tap(find.byKey(const Key('group-straight')));
     await tester.pump();
@@ -59,7 +75,11 @@ void main() {
     expect(engine.song.single.num, 8);
     expect(engine.song.single.den, 8);
     expect(engine.song.single.groups, isEmpty);
-    expect(find.text('3 + 3 + 2'), findsOneWidget, reason: 'groupings are offered for 8/8 too');
+    expect(
+      find.text('3 + 3 + 2'),
+      findsOneWidget,
+      reason: 'groupings are offered for 8/8 too',
+    );
 
     // 6/8 and 8/8 offer a grouping too, and also start straight
     await tester.tap(find.widgetWithText(ChoiceChip, '6/8'));
@@ -86,22 +106,34 @@ void main() {
     expect(engine.song.single.bpmStart, 121);
   });
 
-  testWidgets('voice card switches the voice on and lets the click be muted', (tester) async {
+  testWidgets('voice card switches the voice on and lets the click be muted', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final engine = FakeEngine();
-    await tester.pumpWidget(MetronomeApp(
-      engine: engine,
-      library: testLibrary,
-      voice: const VoiceLibrary([5, 6, 7, 8]),
-    ));
+    await tester.pumpWidget(
+      MetronomeApp(
+        engine: engine,
+        library: testLibrary,
+        voice: const VoiceLibrary([5, 6, 7, 8]),
+      ),
+    );
     expect(find.text('Count the beats'), findsOneWidget);
-    expect(find.text('Announce song sections'), findsNothing, reason: 'no cue recordings in this test');
+    expect(
+      find.text('Announce song sections'),
+      findsNothing,
+      reason: 'no cue recordings in this test',
+    );
     expect(engine.voiceEnabled, isFalse);
     await tester.tap(find.byKey(const Key('voice-switch')));
     await tester.pump();
     expect(engine.voiceEnabled, isTrue);
+    expect(find.byKey(const Key('count-in-only-switch')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('count-in-only-switch')));
+    await tester.pump();
+    expect(engine.voiceCountInOnly, isTrue);
     await tester.tap(find.byKey(const Key('click-switch')));
     await tester.pump();
     expect(engine.voiceMuteClick, isTrue);
@@ -109,18 +141,26 @@ void main() {
     expect(engine.voicePreviews, [0]);
   });
 
-  testWidgets('cues switch announces sections and controls the engine', (tester) async {
+  testWidgets('cues switch announces sections and controls the engine', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final engine = FakeEngine();
-    await tester.pumpWidget(MetronomeApp(
-      engine: engine,
-      library: testLibrary,
-      cues: const CueLibrary([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
-    ));
+    await tester.pumpWidget(
+      MetronomeApp(
+        engine: engine,
+        library: testLibrary,
+        cues: const CueLibrary([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+      ),
+    );
     expect(find.text('Announce song sections'), findsOneWidget);
-    expect(find.text('Count the beats'), findsNothing, reason: 'no counting voice available');
+    expect(
+      find.text('Count the beats'),
+      findsNothing,
+      reason: 'no counting voice available',
+    );
     expect(engine.cuesEnabled, isTrue, reason: 'on by default');
     await tester.tap(find.byKey(const Key('cues-switch')));
     await tester.pump();
@@ -131,50 +171,61 @@ void main() {
     expect(engine.cuePreviews, [CueWord.chorus]);
   });
 
-  testWidgets('voice card is hidden when no voice recordings are available', (tester) async {
+  testWidgets('voice card is hidden when no voice recordings are available', (
+    tester,
+  ) async {
     await pumpApp(tester);
     expect(find.text('Count the beats'), findsNothing);
     expect(find.text('Announce song sections'), findsNothing);
   });
 
-  testWidgets('no layout overflow on a small phone (360x640), every tab and a 12/8 meter',
-      (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MetronomeApp(
-      engine: FakeEngine(),
-      library: testLibrary,
-      voice: const VoiceLibrary([5, 6, 7, 8]),
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'phone main screen');
-    // the meter lives in a sheet on the phone
-    await tester.tap(find.byKey(const Key('tile-meter')));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'meter sheet');
-    final chip = find.widgetWithText(ChoiceChip, '12/8');
-    await tester.ensureVisible(chip);
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'after selecting 12/8');
-    await tester.tap(find.byKey(const Key('sheet-done')));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byKey(const Key('tile-meter')), matching: find.text('12/8')),
-        findsOneWidget);
-    for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
-      await tester.tap(find.text(tab));
+  testWidgets(
+    'no layout overflow on a small phone (360x640), every tab and a 12/8 meter',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MetronomeApp(
+          engine: FakeEngine(),
+          library: testLibrary,
+          voice: const VoiceLibrary([5, 6, 7, 8]),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'tab $tab');
-      // lists build lazily: scroll to the very bottom so every card is laid out
-      final lists = find.byType(ListView);
-      if (lists.evaluate().isNotEmpty) {
-        await tester.drag(lists.hitTestable().first, const Offset(0, -5000));
+      expect(tester.takeException(), isNull, reason: 'phone main screen');
+      // the meter lives in a sheet on the phone
+      await tester.tap(find.byKey(const Key('tile-meter')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'meter sheet');
+      final chip = find.widgetWithText(ChoiceChip, '12/8');
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'after selecting 12/8');
+      await tester.tap(find.byKey(const Key('sheet-done')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tile-meter')),
+          matching: find.text('12/8'),
+        ),
+        findsOneWidget,
+      );
+      for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
+        await tester.tap(find.text(tab));
         await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'bottom of $tab');
+        expect(tester.takeException(), isNull, reason: 'tab $tab');
+        // lists build lazily: scroll to the very bottom so every card is laid out
+        final lists = find.byType(ListView);
+        if (lists.evaluate().isNotEmpty) {
+          await tester.drag(lists.hitTestable().first, const Offset(0, -5000));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'bottom of $tab');
+        }
       }
-    }
-  });
+    },
+  );
 
   testWidgets('sounds tab previews a role and edits its pitch', (tester) async {
     final engine = await pumpApp(tester);
@@ -184,6 +235,10 @@ void main() {
     expect(engine.previews, [SoundRole.accent]);
 
     expect(find.text('Count-in accent'), findsOneWidget);
-    expect(find.textContaining('+4 st'), findsOneWidget, reason: 'shown in the Accent row');
+    expect(
+      find.textContaining('+4 st'),
+      findsOneWidget,
+      reason: 'shown in the Accent row',
+    );
   });
 }

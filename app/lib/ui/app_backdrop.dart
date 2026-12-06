@@ -144,7 +144,8 @@ class _BackdropPainter extends CustomPainter {
     );
     // the pendulum and its weight
     final px = p(512, 735);
-    const ang = 22 * math.pi / 180; // leaning to the right, away from the controls
+    const ang =
+        22 * math.pi / 180; // leaning to the right, away from the controls
     final tip = px + Offset(math.sin(ang), -math.cos(ang)) * 640;
     canvas.drawLine(
       px,
@@ -178,5 +179,6 @@ class _BackdropPainter extends CustomPainter {
 }
 
 /// A page route whose page sits on the backdrop (the page's own Scaffold is transparent).
-Route<void> backdropRoute(WidgetBuilder builder) =>
-    MaterialPageRoute<void>(builder: (context) => AppBackdrop(child: builder(context)));
+Route<T> backdropRoute<T>(WidgetBuilder builder) => MaterialPageRoute<T>(
+  builder: (context) => AppBackdrop(child: builder(context)),
+);

@@ -30,13 +30,15 @@ class FakeEngine implements MetroEngine {
 
   final Map<int, double> anchors = {};
   bool voiceEnabled = false;
+  bool voiceCountInOnly = false;
   double voiceGain = 1;
   bool voiceMuteClick = false;
   List<int> voiceWords = const [];
   final List<int> voicePreviews = [];
 
   @override
-  void setSoundAnchor(int soundId, double anchorMs) => anchors[soundId] = anchorMs;
+  void setSoundAnchor(int soundId, double anchorMs) =>
+      anchors[soundId] = anchorMs;
 
   @override
   void setVoice({
@@ -44,7 +46,9 @@ class FakeEngine implements MetroEngine {
     required double gain,
     required bool muteClick,
     required List<int> wordIds,
+    bool countInOnly = false,
   }) {
+    voiceCountInOnly = countInOnly;
     voiceEnabled = enabled;
     voiceGain = gain;
     voiceMuteClick = muteClick;
@@ -57,7 +61,11 @@ class FakeEngine implements MetroEngine {
   final List<CueWord> cuePreviews = [];
 
   @override
-  void setCues({required bool enabled, required double gain, required List<int> wordIds}) {
+  void setCues({
+    required bool enabled,
+    required double gain,
+    required List<int> wordIds,
+  }) {
     cuesEnabled = enabled;
     cuesGain = gain;
     cueWords = wordIds;
@@ -112,7 +120,8 @@ class FakeEngine implements MetroEngine {
   Position position() => pos;
 
   /// The most recent export request, so tests can check what the UI asked for.
-  ({AudioFileFormat format, int bits, int sampleRate, int channels})? lastExport;
+  ({AudioFileFormat format, int bits, int sampleRate, int channels})?
+  lastExport;
   String? exportError;
 
   @override
@@ -124,7 +133,12 @@ class FakeEngine implements MetroEngine {
     int channels = 2,
   }) {
     if (exportError != null) throw EngineException(exportError!);
-    lastExport = (format: format, bits: bits, sampleRate: sampleRate, channels: channels);
+    lastExport = (
+      format: format,
+      bits: bits,
+      sampleRate: sampleRate,
+      channels: channels,
+    );
     File(path).writeAsBytesSync(List<int>.filled(1000, 7));
     return 96000;
   }

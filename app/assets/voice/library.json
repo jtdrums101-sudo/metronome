@@ -3,13 +3,13 @@
     "n": 1,
     "word": "one",
     "file": "01-one.wav",
-    "anchorMs": 20.0
+    "anchorMs": 15.0
   },
   {
     "n": 2,
     "word": "two",
     "file": "02-two.wav",
-    "anchorMs": 25.0
+    "anchorMs": 65.0
   },
   {
     "n": 3,
@@ -21,25 +21,25 @@
     "n": 4,
     "word": "four",
     "file": "04-four.wav",
-    "anchorMs": 55.0
+    "anchorMs": 80.0
   },
   {
     "n": 5,
     "word": "five",
     "file": "05-five.wav",
-    "anchorMs": 20.0
+    "anchorMs": 25.0
   },
   {
     "n": 6,
     "word": "six",
     "file": "06-six.wav",
-    "anchorMs": 35.0
+    "anchorMs": 80.0
   },
   {
     "n": 7,
     "word": "seven",
     "file": "07-seven.wav",
-    "anchorMs": 50.0
+    "anchorMs": 80.0
   },
   {
     "n": 8,
@@ -57,42 +57,42 @@
     "n": 10,
     "word": "ten",
     "file": "10-ten.wav",
-    "anchorMs": 70.0
+    "anchorMs": 10.0
   },
   {
     "n": 11,
     "word": "eleven",
     "file": "11-eleven.wav",
-    "anchorMs": 10.0
+    "anchorMs": 15.0
   },
   {
     "n": 12,
     "word": "twelve",
     "file": "12-twelve.wav",
-    "anchorMs": 75.0
+    "anchorMs": 80.0
   },
   {
     "n": 13,
     "word": "thirteen",
     "file": "13-thirteen.wav",
-    "anchorMs": 30.0
+    "anchorMs": 15.0
   },
   {
     "n": 14,
     "word": "fourteen",
     "file": "14-fourteen.wav",
-    "anchorMs": 50.0
+    "anchorMs": 35.0
   },
   {
     "n": 15,
     "word": "fifteen",
     "file": "15-fifteen.wav",
-    "anchorMs": 20.0
+    "anchorMs": 45.0
   },
   {
     "n": 16,
     "word": "sixteen",
     "file": "16-sixteen.wav",
-    "anchorMs": 20.0
+    "anchorMs": 70.0
   }
 ]

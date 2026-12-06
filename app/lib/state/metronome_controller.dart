@@ -15,11 +15,13 @@ const maxBpm = 300;
 
 /// Holds the live metronome settings and keeps the engine in sync.
 class MetronomeController extends ChangeNotifier {
-  MetronomeController(this.engine, this.library,
-      {this.voice = const VoiceLibrary([]),
-      this.cues = const CueLibrary([]),
-      this.keeper = const NoopPlaybackKeeper()})
-      : _defaults = defaultRolesFor(library) {
+  MetronomeController(
+    this.engine,
+    this.library, {
+    this.voice = const VoiceLibrary([]),
+    this.cues = const CueLibrary([]),
+    this.keeper = const NoopPlaybackKeeper(),
+  }) : _defaults = defaultRolesFor(library) {
     _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
       engine.setRole(e.key, e.value);
@@ -46,10 +48,12 @@ class MetronomeController extends ChangeNotifier {
   bool _countInEnabled = false;
   int _countInBars = 1;
   bool _playing = false;
-  Song? _activeSong; // non-null while a song (not the live metronome) is playing
+  Song?
+  _activeSong; // non-null while a song (not the live metronome) is playing
   bool _voiceEnabled = false;
   double _voiceGain = 1.0;
   bool _clickMuted = false;
+  bool _voiceCountInOnly = false;
   bool _cuesEnabled = true;
   Position _pos = const Position();
   late final Map<SoundRole, RoleSettings> _roles;
@@ -69,6 +73,9 @@ class MetronomeController extends ChangeNotifier {
   bool get voiceEnabled => _voiceEnabled;
   double get voiceGain => _voiceGain;
   bool get clickMuted => _clickMuted;
+
+  /// The voice counts during the count-in only, not while the song plays.
+  bool get voiceCountInOnly => _voiceCountInOnly;
   bool get cuesAvailable => cues.available;
   bool get cuesEnabled => _cuesEnabled;
   Position get position => _pos;
@@ -147,6 +154,12 @@ class MetronomeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setVoiceCountInOnly(bool on) {
+    _voiceCountInOnly = on;
+    _pushVoice();
+    notifyListeners();
+  }
+
   void setVoiceGain(double g) {
     _voiceGain = g.clamp(0.0, 1.5);
     _pushVoice();
@@ -164,10 +177,10 @@ class MetronomeController extends ChangeNotifier {
   void previewCue(CueWord cue) => engine.previewCue(cue);
 
   void _pushCues() => engine.setCues(
-        enabled: _cuesEnabled && cues.available,
-        gain: _voiceGain,
-        wordIds: cues.wordSoundIds,
-      );
+    enabled: _cuesEnabled && cues.available,
+    gain: _voiceGain,
+    wordIds: cues.wordSoundIds,
+  );
 
   /// Only has an effect while the voice count is on.
   void setClickMuted(bool muted) {
@@ -179,11 +192,12 @@ class MetronomeController extends ChangeNotifier {
   void previewVoice() => engine.previewVoice(0);
 
   void _pushVoice() => engine.setVoice(
-        enabled: _voiceEnabled,
-        gain: _voiceGain,
-        muteClick: _clickMuted,
-        wordIds: voice.wordSoundIds,
-      );
+    enabled: _voiceEnabled,
+    gain: _voiceGain,
+    muteClick: _clickMuted,
+    wordIds: voice.wordSoundIds,
+    countInOnly: _voiceCountInOnly,
+  );
 
   // ---- export
 
@@ -192,7 +206,8 @@ class MetronomeController extends ChangeNotifier {
   /// settings are put back afterwards. Throws [EngineException].
   int renderSong(Song song, ExportOptions o, String path) {
     final fmt = o.format.audioFormat;
-    if (fmt == null) throw EngineException('MIDI files are not rendered by the audio engine');
+    if (fmt == null)
+      throw EngineException('MIDI files are not rendered by the audio engine');
     if (_playing) stop();
     try {
       engine.setSong(song.toEngineSections(), loop: false);
@@ -201,6 +216,7 @@ class MetronomeController extends ChangeNotifier {
         gain: _voiceGain,
         muteClick: !o.includeClick,
         wordIds: voice.wordSoundIds,
+        countInOnly: _voiceCountInOnly,
       );
       engine.setCues(
         enabled: o.includeCues && cues.available,
@@ -282,7 +298,8 @@ class MetronomeController extends ChangeNotifier {
   void previousSection() {
     if (_activeSong == null) return;
     final base = _pendingSection ?? _pos.section;
-    final justBegan = _pendingSection != null || (_pos.bar == 0 && !_pos.countIn);
+    final justBegan =
+        _pendingSection != null || (_pos.bar == 0 && !_pos.countIn);
     jumpToSection(justBegan && base > 0 ? base - 1 : base);
   }
 
@@ -306,7 +323,9 @@ class MetronomeController extends ChangeNotifier {
     } else {
       engine.start();
     }
-    final label = _activeSong != null ? 'Playing ${_activeSong!.name}' : 'Metronomex is running';
+    final label = _activeSong != null
+        ? 'Playing ${_activeSong!.name}'
+        : 'Metronomex is running';
     unawaited(keeper.start(label: label));
     _playing = true;
     _pos = const Position();
