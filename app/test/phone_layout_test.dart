@@ -242,11 +242,26 @@ void main() {
     testWidgets('1100 px: tempo and settings side by side', (tester) async {
       await pump(tester, size: const Size(1100, 800));
       expect(find.byKey(const Key('bpm-value')), findsOneWidget);
-      expect(find.byKey(const Key('tempo-dial')), findsNothing);
+      expect(find.byKey(const Key('tempo-dial')), findsOneWidget, reason: 'the same knob as on a phone');
       final tempo = tester.getRect(find.byKey(const Key('bpm-value')));
       final sig = tester.getRect(find.byKey(const Key('signature-value')));
       expect(sig.left, greaterThan(tempo.right), reason: 'settings are in a second column');
       expect(find.byKey(const Key('play-button')), findsOneWidget);
+      // nothing lost: tap tempo, slower and faster, the beat dots, every setting card
+      expect(find.byKey(const Key('tap-tempo')), findsOneWidget);
+      expect(find.byTooltip('Slower'), findsOneWidget);
+      expect(find.byTooltip('Faster'), findsOneWidget);
+      for (final k in ['signature-value', 'count-in-switch']) {
+        expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+      }
+      expect(find.text('Subdivision'), findsOneWidget);
+      // Slower, Tap and Faster sit centred under the dial: Tap on its vertical axis
+      final axis = tester.getCenter(find.byKey(const Key('tempo-dial'))).dx;
+      expect(tester.getCenter(find.byKey(const Key('tap-tempo'))).dx, closeTo(axis, 0.5));
+      final slower = tester.getCenter(find.byTooltip('Slower')).dx;
+      final faster = tester.getCenter(find.byTooltip('Faster')).dx;
+      expect(axis - slower, closeTo(faster - axis, 0.5), reason: 'the two buttons are symmetric about the axis');
+      expect(tester.getCenter(find.byKey(const Key('bpm-value'))).dx, closeTo(axis, 0.5));
     });
 
     testWidgets('800 px: one centred column, Start below', (tester) async {

@@ -25,12 +25,12 @@ void main() {
     await tester.tap(find.byKey(const Key('play-button')));
     await tester.pump();
     expect(engine.running, isTrue);
-    expect(find.text('Stop'), findsOneWidget);
+    expect(find.byIcon(Icons.stop), findsOneWidget, reason: 'the button shows Stop');
 
     await tester.tap(find.byKey(const Key('play-button')));
     await tester.pump();
     expect(engine.running, isFalse);
-    expect(find.text('Start'), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget, reason: 'and Start again');
   });
 
   testWidgets('time signature presets and grouping chips update the engine', (
@@ -236,9 +236,9 @@ void main() {
 
     expect(find.text('Count-in accent'), findsOneWidget);
     expect(
-      find.textContaining('+4 st'),
+      find.textContaining('-4 st'),
       findsOneWidget,
-      reason: 'shown in the Accent row',
+      reason: 'shown in the Beat row',
     );
   });
 }

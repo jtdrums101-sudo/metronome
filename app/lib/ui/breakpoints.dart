@@ -9,6 +9,9 @@ const phoneBreakpoint = 700.0;
 /// and navigation moves to a side rail.
 const twoColumnBreakpoint = 900.0;
 
+/// At least this wide, a song's selected section is edited in a pane beside the section list.
+const splitEditorBreakpoint = 1300.0;
+
 /// A scrolling list whose content stays at most [maxWidth] wide and centred, while the
 /// list itself spans the whole width. (Centring a list inside a narrower box makes only
 /// that middle strip respond to scrolling, which is awkward in landscape.) [build]

@@ -49,7 +49,7 @@ class _BatchExportPageState extends State<BatchExportPage> {
     super.initState();
     _selected = {for (final s in _all) if (s.sections.isNotEmpty) s.id};
     final m = widget.metronome;
-    _options = ExportOptions(
+    _options = m.exportPrefs.copyWith(
       includeClick: !m.clickMuted,
       includeVoice: m.voiceEnabled && m.voiceAvailable,
       includeCues: m.cuesEnabled && m.cuesAvailable,
@@ -57,6 +57,7 @@ class _BatchExportPageState extends State<BatchExportPage> {
   }
 
   void _setOptions(ExportOptions o) => setState(() {
+        widget.metronome.setExportPrefs(o); // the format choices are remembered
         _options = o;
         _result = null;
         _error = null;

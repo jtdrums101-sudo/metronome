@@ -80,14 +80,15 @@ class SoundLibrary {
   }
 }
 
-/// Starting sounds: a woodblock click with a higher-pitched accent, and a
+/// Starting sounds: warm claves (the beat four semitones below the accent), and a
 /// cowbell count-in. Falls back to the first sound if a slug is missing.
 Map<SoundRole, RoleSettings> defaultRolesFor(SoundLibrary lib) {
   int id(String slug) => (lib.bySlug(slug) ?? lib.entries.first).engineId;
   return {
     SoundRole.accent:
-        RoleSettings(soundId: id('woodblock-classic'), semitones: 4, gain: 1.0),
-    SoundRole.beat: RoleSettings(soundId: id('woodblock-classic'), gain: 0.9),
+        RoleSettings(soundId: id('claves-warm'), semitones: 0, gain: 1.0),
+    SoundRole.beat:
+        RoleSettings(soundId: id('claves-warm'), semitones: -4, gain: 0.9),
     SoundRole.sub:
         RoleSettings(soundId: id('woodblock-light'), semitones: -2, gain: 0.55),
     SoundRole.countInAccent:

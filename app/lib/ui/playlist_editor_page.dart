@@ -8,6 +8,7 @@ import '../state/playlists_controller.dart';
 import '../state/songs_controller.dart';
 import '../theme/app_theme.dart';
 import 'breakpoints.dart';
+import 'enter_confirms.dart';
 import 'keyboard.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
@@ -77,13 +78,18 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
     final p = _list!;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => EnterConfirms(
+        onConfirm: () => Navigator.pop(ctx, true),
+        child: AlertDialog(
         title: const Text('Delete playlist?'),
         content: Text('"${p.name}" will be removed. Your songs stay.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          FilledButton(
+            autofocus: true, // Enter confirms
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
         ],
+      ),
       ),
     );
     if (ok != true || !mounted) return;
@@ -328,7 +334,7 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
         final total = p.totalDuration(widget.songs.byId);
         final n = p.resolve(widget.songs.byId).length;
         final body = centeredColumn(
-          560,
+          widget.embedded ? 840 : 560,
           const EdgeInsets.fromLTRB(16, 16, 16, 32),
           (padding) => ListView(
               padding: padding,

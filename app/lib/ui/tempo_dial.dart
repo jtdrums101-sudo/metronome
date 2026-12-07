@@ -82,11 +82,33 @@ class _TempoDialState extends State<TempoDial> {
 
   void _release() => setState(() => _drag = null);
 
+  /// Mouse wheel over the dial: scroll up = faster, down = slower, 1 BPM per notch
+  /// (a notch is 100 px; a smooth touchpad adds up to the same).
+  double _wheel = 0;
+
+  /// Tempo after the wheel events of this frame (several can arrive before a rebuild).
+  int? _wheelTarget;
+
+  void _onWheel(PointerSignalEvent e) {
+    if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) return;
+    // claim the wheel so a scrolling page behind the dial does not move as well
+    GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+      _wheel -= e.scrollDelta.dy;
+      final steps = (_wheel / 100).truncate();
+      if (steps == 0) return;
+      _wheel -= steps * 100;
+      final n = ((_wheelTarget ?? widget.bpm) + steps).clamp(minBpm, maxBpm);
+      _wheelTarget = n;
+      _set(n);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final bpm = widget.bpm;
     final size = widget.size;
+    _wheelTarget = null;
     return Semantics(
       slider: true,
       label: 'Tempo',
@@ -109,7 +131,9 @@ class _TempoDialState extends State<TempoDial> {
           }
           return KeyEventResult.ignored;
         },
-        child: SizedBox(
+        child: Listener(
+          onPointerSignal: _onWheel,
+          child: SizedBox(
           width: size,
           height: size,
           // The dial claims every touch on it at once. Otherwise the page's scrolling
@@ -134,6 +158,7 @@ class _TempoDialState extends State<TempoDial> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

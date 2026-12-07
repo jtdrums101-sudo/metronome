@@ -17,10 +17,12 @@ import 'songs/song_repository.dart';
 import 'state/metronome_controller.dart';
 import 'state/playlist_runner.dart';
 import 'state/playlists_controller.dart';
+import 'state/settings_repository.dart';
 import 'state/songs_controller.dart';
 import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
 import 'ui/share_actions.dart';
+import 'update/updater.dart';
 
 class MetronomeApp extends StatefulWidget {
   const MetronomeApp({
@@ -32,6 +34,7 @@ class MetronomeApp extends StatefulWidget {
     this.keeper = const NoopPlaybackKeeper(),
     this.songRepository,
     this.playlistRepository,
+    this.settingsRepository,
     this.exportDestination = const FilePickerDestination(),
     this.exportTempDir,
     this.shareTransport = const SystemShareTransport(),
@@ -40,6 +43,7 @@ class MetronomeApp extends StatefulWidget {
     this.tunerSettings,
     this.enableTuner,
     this.tunerClock,
+    this.updates,
   });
   final MetroEngine engine;
   final SoundLibrary library;
@@ -52,6 +56,9 @@ class MetronomeApp extends StatefulWidget {
 
   /// Where playlists are stored; defaults to an in-memory store (tests).
   final PlaylistRepository? playlistRepository;
+
+  /// Where the user's settings are saved; none by default (tests).
+  final SettingsRepository? settingsRepository;
 
   /// Where exported files are saved (the system save dialog by default).
   final ExportDestination exportDestination;
@@ -73,6 +80,9 @@ class MetronomeApp extends StatefulWidget {
   /// The tuner's clock (tests use a fake one; the app uses the real time).
   final Duration Function()? tunerClock;
 
+  /// The in-app updater (Android and Windows builds); none in tests.
+  final UpdateController? updates;
+
   @override
   State<MetronomeApp> createState() => _MetronomeAppState();
 }
@@ -80,7 +90,11 @@ class MetronomeApp extends StatefulWidget {
 class _MetronomeAppState extends State<MetronomeApp> {
   late final MetronomeController controller =
       MetronomeController(widget.engine, widget.library,
-          voice: widget.voice, cues: widget.cues, keeper: widget.keeper);
+          voice: widget.voice,
+          cues: widget.cues,
+          keeper: widget.keeper,
+          settings: widget.settingsRepository)
+        ..restore();
   late final SongExporter exporter = SongExporter(
     controller: controller,
     destination: widget.exportDestination,
@@ -131,6 +145,7 @@ class _MetronomeAppState extends State<MetronomeApp> {
             runner: runner,
             exporter: exporter,
             share: share,
-            tuner: tuner),
+            tuner: tuner,
+            updates: widget.updates),
       );
 }

@@ -9,6 +9,7 @@ import 'app_backdrop.dart';
 import '../export/song_exporter.dart';
 import 'batch_export_page.dart';
 import 'breakpoints.dart';
+import 'enter_confirms.dart';
 import 'playlist_editor_page.dart';
 import 'share_actions.dart';
 
@@ -122,13 +123,18 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   Future<void> _confirmDelete(BuildContext context, Playlist p) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => EnterConfirms(
+        onConfirm: () => Navigator.pop(ctx, true),
+        child: AlertDialog(
         title: const Text('Delete playlist?'),
         content: Text('"${p.name}" will be removed. Your songs stay.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          FilledButton(
+            autofocus: true, // Enter confirms
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
         ],
+      ),
       ),
     );
     if (ok == true) {
@@ -153,7 +159,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           return Row(
             children: [
               SizedBox(
-                width: 340,
+                width: MediaQuery.sizeOf(context).width >= 1600 ? 400 : 340,
                 child: Column(
                   children: [
                     Padding(

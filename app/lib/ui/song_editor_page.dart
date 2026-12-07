@@ -7,6 +7,7 @@ import '../state/songs_controller.dart';
 import '../theme/app_theme.dart';
 import 'app_backdrop.dart';
 import 'breakpoints.dart';
+import 'enter_confirms.dart';
 import 'export_page.dart';
 import 'keyboard.dart';
 import 'section_form.dart';
@@ -103,13 +104,18 @@ class _SongEditorPageState extends State<SongEditorPage> {
     final name = _song!.sections[i].name.isEmpty ? 'Section ${i + 1}' : _song!.sections[i].name;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => EnterConfirms(
+        onConfirm: () => Navigator.pop(ctx, true),
+        child: AlertDialog(
         title: const Text('Delete section?'),
         content: Text('"$name" will be removed from this song.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          FilledButton(
+            autofocus: true, // Enter confirms
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
         ],
+      ),
       ),
     );
     if (ok == true && mounted) {
@@ -183,13 +189,18 @@ class _SongEditorPageState extends State<SongEditorPage> {
     final song = _song!;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => EnterConfirms(
+        onConfirm: () => Navigator.pop(ctx, true),
+        child: AlertDialog(
         title: const Text('Delete song?'),
         content: Text('"${song.name}" will be removed from this device. This cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          FilledButton(
+            autofocus: true, // Enter confirms
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
         ],
+      ),
       ),
     );
     if (ok != true || !mounted) return;
@@ -212,6 +223,70 @@ class _SongEditorPageState extends State<SongEditorPage> {
     if (jump != null) return 'Going to section ${jump + 1} at the end of the bar';
     if (p.countIn) return 'Count-in · bar ${p.bar + 1}/${s.countInBars}';
     return 'Section ${p.section + 1}/${song.sections.length} · bar ${p.bar + 1}/${s.bars} · beat ${p.beat + 1}';
+  }
+
+  /// The settings of the selected section, beside the list (very wide windows).
+  Widget _sectionPanel(Song song, Key? selKey) {
+    final t = Theme.of(context);
+    final idx = selKey == null ? -1 : _keys.indexOf(selKey);
+    if (idx < 0 || idx >= song.sections.length) {
+      return Padding(
+        padding: const EdgeInsets.all(32),
+        child: Center(
+          child: Text('Add a section to edit its settings',
+              key: const Key('no-section'),
+              style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ),
+      );
+    }
+    final section = song.sections[idx];
+    final key = selKey!;
+    return Card(
+      key: const Key('section-panel'),
+      margin: const EdgeInsets.fromLTRB(12, 8, 24, 24),
+      child: ListView(
+        key: ValueKey('panel-$key'),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: Palette.section(sectionColorIndexes(song.sections)[idx]),
+                foregroundColor: Palette.background,
+                child: Text('${idx + 1}', style: const TextStyle(fontSize: 13)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  section.name.isEmpty ? 'Section ${idx + 1}' : section.name,
+                  style: t.textTheme.titleLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: Key('section-name-$idx'),
+            initialValue: section.name,
+            onTapOutside: closeKeyboard,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: closeKeyboard,
+            onChanged: (v) => _updateSection(_keys.indexOf(key), _readSection(_keys.indexOf(key)).copyWith(name: v)),
+            decoration: const InputDecoration(labelText: 'Name', hintText: 'For example Verse'),
+          ),
+          const SizedBox(height: 8),
+          SectionForm(
+            index: idx,
+            listenable: widget.songs,
+            read: () => _readSection(_keys.indexOf(key)),
+            write: (s) => _updateSection(_keys.indexOf(key), s),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -250,6 +325,89 @@ class _SongEditorPageState extends State<SongEditorPage> {
             icon: const Icon(Icons.delete_outline),
           ),
         ];
+
+        // Wide windows show the selected section's settings in a pane beside the list
+        // (narrower wide windows open them inline in the list, phones in a sheet).
+        final split = widget.embedded && MediaQuery.sizeOf(context).width >= splitEditorBreakpoint;
+        final selKey = _keys.contains(_openKey) ? _openKey : (_keys.isEmpty ? null : _keys.first);
+        Widget sectionList(EdgeInsets padding) => ReorderableListView.builder(
+                buildDefaultDragHandles: false,
+                padding: padding,
+                onReorder: _reorder,
+                header: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _Header(
+                    song: song,
+                    activeSection: activeSection,
+                    actions: widget.embedded ? actions : const [],
+                    nameController: _name,
+                    onName: (v) => widget.songs.update(song.copyWith(name: v)),
+                    onLoop: (v) => widget.songs.update(song.copyWith(loop: v)),
+                  ),
+                ),
+                footer: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: OutlinedButton.icon(
+                    key: const Key('add-section'),
+                    onPressed: _add,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add section'),
+                  ),
+                ),
+                itemCount: song.sections.length,
+                itemBuilder: (context, i) {
+                  final wide = MediaQuery.sizeOf(context).width >= phoneBreakpoint;
+                  final open = wide && !split && _openKey == _keys[i];
+                  return Padding(
+                    key: _keys[i],
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _SectionRow(
+                      index: i,
+                      colorIndex: sectionColorIndexes(song.sections)[i],
+                      section: song.sections[i],
+                      active: i == activeSection,
+                      playing: playing,
+                      onPlay: () => playing ? m.jumpToSection(i) : m.playSong(song, fromSection: i),
+                      expanded: open,
+                      selected: split && _keys[i] == selKey,
+                      form: open
+                          ? Column(
+                              children: [
+                                TextFormField(
+                                  key: Key('section-name-$i'),
+                                  initialValue: song.sections[i].name,
+                                  onTapOutside: closeKeyboard,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: closeKeyboard,
+                                  onChanged: (v) => _updateSection(i, _readSection(i).copyWith(name: v)),
+                                  decoration: const InputDecoration(
+                                      labelText: 'Name', hintText: 'For example Verse'),
+                                ),
+                                const SizedBox(height: 4),
+                                SectionForm(
+                                  index: i,
+                                  listenable: widget.songs,
+                                  read: () => _readSection(i),
+                                  write: (s) => _updateSection(i, s),
+                                ),
+                              ],
+                            )
+                          : null,
+                      onTap: () {
+                        if (split) {
+                          setState(() => _openKey = _keys[i]);
+                        } else if (wide) {
+                          setState(() => _openKey = open ? null : _keys[i]);
+                        } else {
+                          _openSectionSheet(i);
+                        }
+                      },
+                      onDuplicate: () => _duplicate(i),
+                      onDelete: () => _confirmDeleteSection(i),
+                    ),
+                  );
+                },
+              );
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -302,85 +460,18 @@ class _SongEditorPageState extends State<SongEditorPage> {
               ),
             ),
           ),
-          body: centeredColumn(
-            640,
-            const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            (padding) => ReorderableListView.builder(
-                buildDefaultDragHandles: false,
-                padding: padding,
-                onReorder: _reorder,
-                header: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _Header(
-                    song: song,
-                    activeSection: activeSection,
-                    actions: widget.embedded ? actions : const [],
-                    nameController: _name,
-                    onName: (v) => widget.songs.update(song.copyWith(name: v)),
-                    onLoop: (v) => widget.songs.update(song.copyWith(loop: v)),
-                  ),
-                ),
-                footer: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: OutlinedButton.icon(
-                    key: const Key('add-section'),
-                    onPressed: _add,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add section'),
-                  ),
-                ),
-                itemCount: song.sections.length,
-                itemBuilder: (context, i) {
-                  final wide = MediaQuery.sizeOf(context).width >= phoneBreakpoint;
-                  final open = wide && _openKey == _keys[i];
-                  return Padding(
-                    key: _keys[i],
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _SectionRow(
-                      index: i,
-                      colorIndex: sectionColorIndexes(song.sections)[i],
-                      section: song.sections[i],
-                      active: i == activeSection,
-                      playing: playing,
-                      onPlay: () => playing ? m.jumpToSection(i) : m.playSong(song, fromSection: i),
-                      expanded: open,
-                      form: open
-                          ? Column(
-                              children: [
-                                TextFormField(
-                                  key: Key('section-name-$i'),
-                                  initialValue: song.sections[i].name,
-                                  onTapOutside: closeKeyboard,
-                                  textInputAction: TextInputAction.done,
-                                  onFieldSubmitted: closeKeyboard,
-                                  onChanged: (v) => _updateSection(i, _readSection(i).copyWith(name: v)),
-                                  decoration: const InputDecoration(
-                                      labelText: 'Name', hintText: 'For example Verse'),
-                                ),
-                                const SizedBox(height: 4),
-                                SectionForm(
-                                  index: i,
-                                  listenable: widget.songs,
-                                  read: () => _readSection(i),
-                                  write: (s) => _updateSection(i, s),
-                                ),
-                              ],
-                            )
-                          : null,
-                      onTap: () {
-                        if (wide) {
-                          setState(() => _openKey = open ? null : _keys[i]);
-                        } else {
-                          _openSectionSheet(i);
-                        }
-                      },
-                      onDuplicate: () => _duplicate(i),
-                      onDelete: () => _confirmDeleteSection(i),
+          body: split
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: sectionList(const EdgeInsets.fromLTRB(24, 8, 12, 24)),
                     ),
-                  );
-                },
-              ),
-          ),
+                    Expanded(flex: 2, child: _sectionPanel(song, selKey)),
+                  ],
+                )
+              : centeredColumn(640, const EdgeInsets.fromLTRB(16, 8, 16, 24), sectionList),
         );
       },
     );
@@ -467,6 +558,7 @@ class _SectionRow extends StatelessWidget {
     required this.active,
     required this.playing,
     required this.expanded,
+    this.selected = false,
     required this.form,
     required this.onTap,
     required this.onPlay,
@@ -484,6 +576,9 @@ class _SectionRow extends StatelessWidget {
   /// A song is playing: the button jumps instead of starting.
   final bool playing;
   final bool expanded;
+
+  /// Wide windows: this row's settings are showing in the pane beside the list.
+  final bool selected;
   final Widget? form;
   final VoidCallback onTap;
   final VoidCallback onPlay;
@@ -500,8 +595,8 @@ class _SectionRow extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-            color: active ? cs.primary : (expanded ? color : cs.outlineVariant),
-            width: active || expanded ? 1.5 : 1),
+            color: active ? cs.primary : (expanded || selected ? color : cs.outlineVariant),
+            width: active || expanded || selected ? 1.5 : 1),
       ),
       child: Column(
         children: [

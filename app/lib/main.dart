@@ -9,9 +9,12 @@ import 'engine/sound_library.dart';
 import 'platform/playback_keeper.dart';
 import 'playlists/playlist_repository.dart';
 import 'songs/song_repository.dart';
+import 'state/settings_repository.dart';
 import 'tuner/pitch_source.dart';
 import 'tuner/tuner_settings.dart';
 import 'theme/app_theme.dart';
+import 'update/updater.dart';
+import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,8 +63,10 @@ Future<void> main() async {
           keeper: Platform.isAndroid ? AndroidPlaybackKeeper() : const NoopPlaybackKeeper(),
           songRepository: FileSongRepository(),
           playlistRepository: FilePlaylistRepository(),
+          settingsRepository: FileSettingsRepository(),
           pitchSource: pitch,
           tunerSettings: FileTunerSettingsRepository(),
+          updates: _buildUpdater(),
         )
       : StartupErrorApp(message: error ?? 'Unknown error'));
 }
@@ -85,4 +90,22 @@ class StartupErrorApp extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The in-app updater: reads the public GitHub releases; installs through the system
+/// installer (Android) or by swapping the files and restarting (Windows).
+UpdateController? _buildUpdater() {
+  if (Platform.isAndroid) {
+    return UpdateController(
+      source: GitHubReleases(assetName: 'metronomex.apk'),
+      installer: AndroidUpdateInstaller(cacheDir: getTemporaryDirectory),
+    );
+  }
+  if (Platform.isWindows) {
+    return UpdateController(
+      source: GitHubReleases(assetName: 'metronomex-windows.zip'),
+      installer: WindowsUpdateInstaller(),
+    );
+  }
+  return null;
 }

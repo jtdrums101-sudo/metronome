@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'enter_confirms.dart';
+
 /// Asks for a whole number between [min] and [max]; returns null if cancelled.
 Future<int?> showNumberDialog(
   BuildContext context, {
@@ -13,7 +15,9 @@ Future<int?> showNumberDialog(
   final text = TextEditingController(text: '$initial');
   return showDialog<int>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => EnterConfirms(
+      onConfirm: () => Navigator.pop(ctx, int.tryParse(text.text)?.clamp(min, max)),
+      child: AlertDialog(
       title: Text(title),
       content: TextField(
         controller: text,
@@ -30,6 +34,7 @@ Future<int?> showNumberDialog(
           child: const Text('Set'),
         ),
       ],
+    ),
     ),
   );
 }

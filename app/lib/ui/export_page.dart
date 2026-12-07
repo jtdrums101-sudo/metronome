@@ -40,7 +40,7 @@ class _ExportPageState extends State<ExportPage> {
   void initState() {
     super.initState();
     final m = widget.metronome;
-    _options = ExportOptions(
+    _options = m.exportPrefs.copyWith(
       includeClick: !m.clickMuted,
       includeVoice: m.voiceEnabled && m.voiceAvailable,
       includeCues: m.cuesEnabled && m.cuesAvailable && _songHasCues,
@@ -55,6 +55,7 @@ class _ExportPageState extends State<ExportPage> {
   }
 
   void _set(ExportOptions o) => setState(() {
+        widget.metronome.setExportPrefs(o); // the format choices are remembered
         _options = o;
         _result = null;
         _error = null;

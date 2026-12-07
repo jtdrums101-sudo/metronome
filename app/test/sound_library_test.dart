@@ -87,15 +87,17 @@ void main() {
       );
     });
 
-    test('default roles point at the woodblock and cowbell', () async {
+    test('default roles: warm claves (beat 4 semitones lower) and cowbell', () async {
       final engine = FakeEngine();
       final lib = await SoundLibrary.load(engine);
       final roles = defaultRolesFor(lib);
       expect(
         roles[SoundRole.beat]!.soundId,
-        lib.bySlug('woodblock-classic')!.engineId,
+        lib.bySlug('claves-warm')!.engineId,
       );
-      expect(roles[SoundRole.accent]!.semitones, 4);
+      expect(roles[SoundRole.accent]!.soundId, lib.bySlug('claves-warm')!.engineId);
+      expect(roles[SoundRole.accent]!.semitones, 0);
+      expect(roles[SoundRole.beat]!.semitones, -4);
       expect(
         roles[SoundRole.countInAccent]!.soundId,
         lib.bySlug('cowbell-open')!.engineId,

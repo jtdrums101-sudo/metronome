@@ -35,8 +35,9 @@ void main() {
 
     test('estimated sizes follow the format', () {
       const s = Song(id: 'x', sections: [SongSection(bars: 15, bpmStart: 120)]); // 30 s
-      expect(estimatedBytes(s, const ExportOptions()), 30 * 48000 * 2 * 2 + 44);
-      expect(estimatedBytes(s, const ExportOptions(mono: true, sampleRate: 44100)), 30 * 44100 * 2 + 44);
+      expect(estimatedBytes(s, const ExportOptions()), 30 * 48000 * 2 * 3 + 44, reason: 'WAV 24-bit stereo 48 kHz is the default');
+      expect(estimatedBytes(s, const ExportOptions(format: ExportFormat.wav16)), 30 * 48000 * 2 * 2 + 44);
+      expect(estimatedBytes(s, const ExportOptions(format: ExportFormat.wav16, mono: true, sampleRate: 44100)), 30 * 44100 * 2 + 44);
       expect(estimatedBytes(s, const ExportOptions(format: ExportFormat.wav24)), 30 * 48000 * 2 * 3 + 44);
       expect(estimatedBytes(s, const ExportOptions(format: ExportFormat.wav32f)), 30 * 48000 * 2 * 4 + 44);
       expect(estimatedBytes(s, const ExportOptions(format: ExportFormat.flac16)), isNull);

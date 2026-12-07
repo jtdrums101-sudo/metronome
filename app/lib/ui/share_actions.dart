@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'enter_confirms.dart';
+
 import '../playlists/playlist.dart';
 import '../share/share_bundle.dart';
 import '../share/share_transport.dart';
@@ -113,7 +115,9 @@ class _ImportDialogState extends State<_ImportDialog> {
       if (p.sameSongs + p.samePlaylists > 0)
         '${p.sameSongs + p.samePlaylists} already here, identical (nothing to do)',
     ];
-    return AlertDialog(
+    return EnterConfirms(
+      onConfirm: () => Navigator.pop(context, _choice),
+      child: AlertDialog(
       key: const Key('import-dialog'),
       title: const Text('Import from file'),
       content: SingleChildScrollView(
@@ -159,10 +163,12 @@ class _ImportDialogState extends State<_ImportDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(
           key: const Key('import-confirm'),
+          autofocus: true, // Enter confirms
           onPressed: () => Navigator.pop(context, _choice),
           child: const Text('Import'),
         ),
       ],
+    ),
     );
   }
 }

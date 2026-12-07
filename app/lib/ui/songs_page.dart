@@ -9,6 +9,7 @@ import 'export_page.dart';
 import 'app_backdrop.dart';
 import 'batch_export_page.dart';
 import 'breakpoints.dart';
+import 'enter_confirms.dart';
 import 'share_actions.dart';
 import 'settings_sheet.dart';
 import 'song_editor_page.dart';
@@ -148,7 +149,9 @@ class _SongsPageState extends State<SongsPage> {
   Future<void> _confirmDelete(BuildContext context, Song song) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => EnterConfirms(
+        onConfirm: () => Navigator.pop(ctx, true),
+        child: AlertDialog(
         title: const Text('Delete song?'),
         content: Text(
           '"${song.name}" will be removed from this device. This cannot be undone.',
@@ -159,10 +162,12 @@ class _SongsPageState extends State<SongsPage> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            autofocus: true, // Enter confirms
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
         ],
+      ),
       ),
     );
     if (ok == true) {
@@ -209,7 +214,7 @@ class _SongsPageState extends State<SongsPage> {
             return Row(
               children: [
                 SizedBox(
-                  width: 340,
+                  width: MediaQuery.sizeOf(context).width >= 1600 ? 400 : 340,
                   child: Column(
                     children: [
                       Padding(

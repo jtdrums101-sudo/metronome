@@ -73,16 +73,16 @@ Future<void> runExport(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('opens from the song editor and exports 16-bit WAV by default', (tester) async {
+  testWidgets('opens from the song editor and exports 24-bit stereo 48 kHz WAV by default', (tester) async {
     final r = await open(tester);
     expect(find.text('Export'), findsWidgets);
     for (final f in ['WAV', 'FLAC', 'MIDI']) {
       expect(find.text(f), findsOneWidget, reason: '$f button');
     }
-    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-wav16'))).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-wav24'))).selected, isTrue);
     expect(find.byKey(const Key('format-flac16')), findsNothing, reason: 'bit depths of the chosen family only');
     await runExport(tester);
-    expect(r.engine.lastExport, (format: AudioFileFormat.wav, bits: 16, sampleRate: 48000, channels: 2));
+    expect(r.engine.lastExport, (format: AudioFileFormat.wav, bits: 24, sampleRate: 48000, channels: 2));
     expect(r.dest.saved.keys.single, 'Two parts.wav');
     expect(find.byKey(const Key('export-done')), findsOneWidget);
     expect(find.textContaining('Saved Two parts.wav'), findsOneWidget);
@@ -132,7 +132,7 @@ void main() {
     await tester.tap(find.text('FLAC'));
     await tester.pump();
     expect(find.byKey(const Key('format-wav24')), findsNothing);
-    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-flac16'))).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('format-flac24'))).selected, isTrue, reason: 'WAV 24-bit became FLAC 24-bit');
     await tester.tap(find.byKey(const Key('format-flac24')));
     await tester.pump();
     await tester.tap(find.text('44.1 kHz'));

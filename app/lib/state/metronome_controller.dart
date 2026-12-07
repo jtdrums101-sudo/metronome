@@ -9,6 +9,9 @@ import '../export/export_options.dart';
 import '../platform/playback_keeper.dart';
 import '../songs/song.dart';
 import 'meter.dart';
+import 'settings_repository.dart';
+
+double? _asDouble(Object? v) => v is num ? v.toDouble() : null;
 
 const minBpm = 20;
 const maxBpm = 300;
@@ -21,6 +24,7 @@ class MetronomeController extends ChangeNotifier {
     this.voice = const VoiceLibrary([]),
     this.cues = const CueLibrary([]),
     this.keeper = const NoopPlaybackKeeper(),
+    this.settings,
   }) : _defaults = defaultRolesFor(library) {
     _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
@@ -63,6 +67,9 @@ class MetronomeController extends ChangeNotifier {
 
   /// Keeps playback alive in the background (Android foreground service).
   final PlaybackKeeper keeper;
+
+  /// Where the user's choices are saved; null = not saved (tests).
+  final SettingsRepository? settings;
   final Map<SoundRole, RoleSettings> _defaults;
 
   int _bpm = 120;
@@ -177,12 +184,14 @@ class MetronomeController extends ChangeNotifier {
     _voiceEnabled = on && voice.available;
     if (!_voiceEnabled) _clickMuted = false; // never leave the metronome silent
     _pushVoice();
+    _persist();
     notifyListeners();
   }
 
   void setVoiceCountInOnly(bool on) {
     _voiceCountInOnly = on;
     _pushVoice();
+    _persist();
     notifyListeners();
   }
 
@@ -190,6 +199,7 @@ class MetronomeController extends ChangeNotifier {
     _voiceGain = g.clamp(0.0, 1.5);
     _pushVoice();
     _pushCues();
+    _persist();
     notifyListeners();
   }
 
@@ -197,6 +207,7 @@ class MetronomeController extends ChangeNotifier {
   void setCuesEnabled(bool on) {
     _cuesEnabled = on;
     _pushCues();
+    _persist();
     notifyListeners();
   }
 
@@ -212,6 +223,7 @@ class MetronomeController extends ChangeNotifier {
   void setClickMuted(bool muted) {
     _clickMuted = muted && _voiceEnabled;
     _pushVoice();
+    _persist();
     notifyListeners();
   }
 
@@ -224,6 +236,149 @@ class MetronomeController extends ChangeNotifier {
     wordIds: voice.wordSoundIds,
     countInOnly: _voiceCountInOnly,
   );
+
+  // ---- saved settings
+
+  bool _restored = false;
+  bool _saving = false;
+  bool _saveAgain = false;
+  ExportOptions _exportPrefs = const ExportOptions();
+
+  /// The export choices (file type, sample rate, stereo / mono) the user made last.
+  ExportOptions get exportPrefs => _exportPrefs;
+
+  void setExportPrefs(ExportOptions o) {
+    _exportPrefs = _exportPrefs.copyWith(
+        format: o.format, sampleRate: o.sampleRate, mono: o.mono);
+    _persist();
+  }
+
+  Map<String, dynamic> _toJson() => {
+        'bpm': _bpm,
+        'num': _num,
+        'den': _den,
+        'subdiv': _subdiv,
+        'groups': _groups,
+        'countInEnabled': _countInEnabled,
+        'countInBars': _countInBars,
+        'voiceEnabled': _voiceEnabled,
+        'voiceGain': _voiceGain,
+        'clickMuted': _clickMuted,
+        'voiceCountInOnly': _voiceCountInOnly,
+        'cuesEnabled': _cuesEnabled,
+        'roles': {
+          for (final e in _roles.entries)
+            e.key.name: {
+              'sound': library.byEngineId(e.value.soundId)?.slug,
+              'semitones': e.value.semitones,
+              'decayMs': e.value.decayMs,
+              'gain': e.value.gain,
+            },
+        },
+        'export': {
+          'format': _exportPrefs.format.name,
+          'sampleRate': _exportPrefs.sampleRate,
+          'mono': _exportPrefs.mono,
+        },
+      };
+
+  /// Saves the settings. Writes never overlap: a change made during a write is saved right
+  /// after it. Does nothing until [restore] has run (so the defaults cannot overwrite
+  /// what was saved) or when there is nowhere to save.
+  void _persist() {
+    final repo = settings;
+    if (repo == null || !_restored) return;
+    if (_saving) {
+      _saveAgain = true;
+      return;
+    }
+    _saving = true;
+    unawaited(() async {
+      try {
+        do {
+          _saveAgain = false;
+          await repo.save(_toJson());
+        } while (_saveAgain);
+      } catch (e) {
+        debugPrint('Could not save settings: $e');
+      } finally {
+        _saving = false;
+      }
+    }());
+  }
+
+  /// Loads the saved settings (call once at start-up). Anything missing or unreadable
+  /// keeps its default.
+  Future<void> restore() async {
+    final repo = settings;
+    if (repo == null) {
+      _restored = true;
+      return;
+    }
+    Map<String, dynamic> j;
+    try {
+      j = await repo.load();
+    } catch (_) {
+      j = {};
+    }
+    int? i(String k, int lo, int hi) => _asDouble(j[k])?.round().clamp(lo, hi);
+
+    bool? b(String k) => j[k] is bool ? j[k] as bool : null;
+    double? d(String k, double lo, double hi) => _asDouble(j[k])?.clamp(lo, hi);
+
+    _bpm = i('bpm', minBpm, maxBpm) ?? _bpm;
+    _num = i('num', 1, 16) ?? _num;
+    final den = i('den', 1, 99);
+    if (den != null && allowedDenominators.contains(den)) _den = den;
+    _subdiv = i('subdiv', 1, 8) ?? _subdiv;
+    final groups = j['groups'];
+    if (groups is List && groups.every((g) => g is int) && groups.fold<int>(0, (a, g) => a + (g as int)) == _num) {
+      _groups = [for (final g in groups) g as int];
+    }
+    _countInEnabled = b('countInEnabled') ?? _countInEnabled;
+    _countInBars = i('countInBars', 1, 8) ?? _countInBars;
+    _voiceEnabled = (b('voiceEnabled') ?? _voiceEnabled) && voice.available;
+    _voiceGain = d('voiceGain', 0.0, 1.5) ?? _voiceGain;
+    _clickMuted = (b('clickMuted') ?? _clickMuted) && _voiceEnabled;
+    _voiceCountInOnly = b('voiceCountInOnly') ?? _voiceCountInOnly;
+    _cuesEnabled = b('cuesEnabled') ?? _cuesEnabled;
+
+    final roles = j['roles'];
+    if (roles is Map) {
+      for (final r in SoundRole.values) {
+        final m = roles[r.name];
+        if (m is! Map) continue;
+        final entry = library.bySlug('${m['sound']}');
+        final base = _roles[r]!;
+        _roles[r] = RoleSettings(
+          soundId: entry?.engineId ?? base.soundId,
+          semitones: (_asDouble(m['semitones']) ?? base.semitones).clamp(-24.0, 24.0),
+          decayMs: (_asDouble(m['decayMs']) ?? base.decayMs).clamp(0.0, 5000.0),
+          gain: (_asDouble(m['gain']) ?? base.gain).clamp(0.0, 2.0),
+        );
+      }
+    }
+    final ex = j['export'];
+    if (ex is Map) {
+      final f = ExportFormat.values.where((x) => x.name == ex['format']);
+      _exportPrefs = _exportPrefs.copyWith(
+        format: f.isEmpty ? null : f.first,
+        sampleRate: ex['sampleRate'] == 44100 || ex['sampleRate'] == 48000
+            ? ex['sampleRate'] as int
+            : null,
+        mono: ex['mono'] is bool ? ex['mono'] as bool : null,
+      );
+    }
+
+    for (final e in _roles.entries) {
+      engine.setRole(e.key, e.value);
+    }
+    _pushVoice();
+    _pushCues();
+    if (_activeSong == null) _pushSong();
+    _restored = true;
+    notifyListeners();
+  }
 
   // ---- export
 
@@ -268,6 +423,7 @@ class MetronomeController extends ChangeNotifier {
   void updateRole(SoundRole r, RoleSettings s) {
     _roles[r] = s;
     engine.setRole(r, s);
+    _persist();
     notifyListeners();
   }
 
@@ -390,6 +546,7 @@ class MetronomeController extends ChangeNotifier {
 
   void _changed() {
     if (_activeSong == null) _pushSong(); // a playing song is left alone
+    _persist();
     notifyListeners();
   }
 

@@ -59,8 +59,16 @@ Working and tested:
     song sections as simple rows that open a sheet of large controls; Sounds as plain
     rows that open a sheet; bottom navigation bar;
   * 700-900 px: single centred column, section settings open inline;
-  * 900 px and up, Windows: side navigation rail, tempo and settings side by side,
-    Songs as list + editor in two panes.
+  * 900 px and up, Windows: side navigation rail; the Metronome tab has the same knob as the
+    phone (scale marks, Start/Stop in the middle, mouse wheel over it changes the tempo, 1 BPM
+    per notch) with the settings beside it; Songs as list + editor, and from 1300 px the selected
+    section's settings in a third pane; Sounds as a list with the selected sound's settings
+    beside it; Playlists as list + editor. Everything grows with the window, up to a maximum.
+  * Keyboard: Enter confirms a dialog wherever the focus is, Escape cancels.
+  * Settings are saved between launches (`settings.json` next to the songs): the click sounds,
+    tempo, meter, subdivision, count-in, voice options and the last export choices. Songs keep
+    their own tempos and meters in `songs.json`; the click sounds are one set for everything.
+  * Defaults: warm claves (beat 4 semitones below the accent); export WAV 24-bit 48 kHz stereo.
 - Song sections are shown as coloured strips (list, editor, and per-song).
 
 - Songs: play from any section (the play button on its row) - always with a count-in,
@@ -142,6 +150,24 @@ method channel): a notification is shown while the click plays, a partial wake l
 is held (6 h safety cap), and swiping the app away stops it. Android 13+ asks for
 notification permission the first time you press play (the service works without it,
 the notification is just hidden). The native library is linked for 16 KB pages.
+
+## Updating the app
+
+Every push to `main` builds and tests both apps, then CI publishes them as a GitHub Release
+named `build-<run number>` with two files: `metronomex.apk` and `metronomex-windows.zip`.
+The app reads the newest release (the repository is public, so no login is needed):
+
+- At launch it checks quietly and shows "Update available" only when a newer build exists.
+- **Sounds tab → App → Check / Update** does the same on demand.
+- **Android:** downloads the APK and opens the system installer; tap Install. The build is
+  signed with the same key, so it replaces the old one and keeps its data. The first time,
+  Android asks to allow installs from Metronomex.
+- **Windows:** downloads the zip, unpacks it, closes the app, swaps the files, restarts it
+  (the old version is restored if the copy fails). The app folder must be writable
+  (not `C:\Program Files`).
+
+The installed build number comes from `--dart-define=BUILD_NUMBER` in CI; a local build shows
+"development build" and treats every release as newer.
 
 ## Known limits
 - Windows is built and tested by CI and by the owner. The Android APK is built by CI but

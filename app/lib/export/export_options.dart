@@ -36,7 +36,7 @@ enum ExportFormat {
 
 class ExportOptions {
   const ExportOptions({
-    this.format = ExportFormat.wav16,
+    this.format = ExportFormat.wav24,
     this.sampleRate = 48000,
     this.mono = false,
     this.includeClick = true,

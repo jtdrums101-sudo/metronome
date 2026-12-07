@@ -3,8 +3,11 @@ package com.example.metronome_app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.view.WindowManager
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -52,6 +55,28 @@ class MainActivity : FlutterActivity() {
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
                     result.success(null)
+                }
+                "installApk" -> {
+                    // In-app update: open the system installer on the downloaded APK. Installing
+                    // from an app needs a one-time "allow from this source" switch.
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                            startActivity(
+                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                            )
+                            result.success("needsPermission")
+                        } else {
+                            val file = java.io.File(call.argument<String>("path") ?: "")
+                            val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                            val intent = Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(intent)
+                            result.success("started")
+                        }
+                    } catch (e: Exception) {
+                        result.error("install_failed", e.message, null)
+                    }
                 }
                 else -> result.notImplemented()
             }

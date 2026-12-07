@@ -14,6 +14,7 @@ import 'share_actions.dart';
 import 'songs_page.dart';
 import 'tuner_page.dart';
 import 'sounds_page.dart';
+import '../update/updater.dart';
 
 /// Bottom navigation between the main areas. Play/Stop lives on the
 /// metronome page only, so it can never be hit by accident elsewhere.
@@ -27,8 +28,12 @@ class HomeShell extends StatefulWidget {
     required this.exporter,
     required this.share,
     this.tuner,
+    this.updates,
   });
   final ShareActions share;
+
+  /// Checks GitHub for a newer build at launch and offers it (Android and Windows).
+  final UpdateController? updates;
 
   /// The guitar tuner (Android): adds a Tuner tab when present.
   final TunerController? tuner;
@@ -44,6 +49,35 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  bool _announced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final u = widget.updates;
+    if (u != null) {
+      u.addListener(_onUpdate);
+      u.check(quiet: true); // silent: only speaks up when there is a newer build
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.updates?.removeListener(_onUpdate);
+    super.dispose();
+  }
+
+  void _onUpdate() {
+    final u = widget.updates!;
+    if (_announced || u.state != UpdateState.available || !mounted) return;
+    _announced = true;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      key: const Key('update-snack'),
+      duration: const Duration(seconds: 12),
+      content: Text('Update available: build ${u.info!.build}'),
+      action: SnackBarAction(label: 'Update', onPressed: u.install),
+    ));
+  }
 
   /// The tuner listens through the microphone, so the metronome stops when it opens
   /// (its clicks would otherwise be heard as the note).
@@ -70,7 +104,7 @@ class _HomeShellState extends State<HomeShell> {
         share: widget.share,
         exporter: widget.exporter,
       ),
-      SoundsPage(controller: widget.controller),
+      SoundsPage(controller: widget.controller, updates: widget.updates),
       if (widget.tuner != null)
         TunerPage(controller: widget.tuner!, active: _index == 4),
     ];

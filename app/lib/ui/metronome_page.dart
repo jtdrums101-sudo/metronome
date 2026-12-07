@@ -5,6 +5,7 @@ import '../state/meter.dart';
 import '../state/metronome_controller.dart';
 import '../theme/app_theme.dart';
 import 'breakpoints.dart';
+import 'enter_confirms.dart';
 import 'hold_repeat_button.dart';
 import 'meter_picker.dart';
 import 'settings_sheet.dart';
@@ -18,7 +19,9 @@ Future<void> editTempo(
   final text = TextEditingController(text: '${controller.bpm}');
   final result = await showDialog<int>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => EnterConfirms(
+      onConfirm: () => Navigator.pop(ctx, int.tryParse(text.text)),
+      child: AlertDialog(
       title: const Text('Set tempo'),
       content: TextField(
         controller: text,
@@ -41,6 +44,7 @@ Future<void> editTempo(
           child: const Text('Set'),
         ),
       ],
+    ),
     ),
   );
   if (result != null) controller.setBpm(result);
@@ -67,50 +71,11 @@ class MetronomePage extends StatelessWidget {
                       controller: c,
                       twoColumns: box.maxWidth >= twoColumnBreakpoint,
                     ),
-              // on a phone, Start / Stop is the button in the middle of the knob
-              bottomNavigationBar: phone
-                  ? null
-                  : _StartBar(controller: c, wide: true),
+              // Start / Stop is the button in the middle of the knob on every size
             );
           },
         );
       },
-    );
-  }
-}
-
-/// Start / Stop. Sits in the layout (never floats over the settings).
-class _StartBar extends StatelessWidget {
-  const _StartBar({required this.controller, required this.wide});
-  final MetronomeController controller;
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    return SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? 560 : double.infinity),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const Key('play-button'),
-                onPressed: c.togglePlay,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                ),
-                icon: Icon(c.playing ? Icons.stop : Icons.play_arrow),
-                label: Text(c.playing ? 'Stop' : 'Start'),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -383,107 +348,160 @@ class _WideBody extends StatelessWidget {
         _VoiceCard(controller: c),
       ],
     ];
-    final tempo = <Widget>[
-      _TempoSection(controller: c),
-      const SizedBox(height: 16),
-      _BeatIndicator(controller: c),
-    ];
-    if (twoColumns) {
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 5, child: ListView(children: tempo)),
-                const SizedBox(width: 24),
-                Expanded(flex: 6, child: ListView(children: cards)),
-              ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (twoColumns) {
+          // the knob grows with the window, up to what the left half can hold
+          final dial = (box.maxHeight - 330).clamp(230.0, 470.0).clamp(0.0, box.maxWidth * 0.36);
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1500),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(32, 16, 32, 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: _WideTempo(controller: c, dial: dial),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 40),
+                    Expanded(flex: 6, child: ListView(children: cards)),
+                  ],
+                ),
+              ),
             ),
+          );
+        }
+        final dial = (box.maxHeight - 360).clamp(230.0, 340.0).clamp(0.0, box.maxWidth - 64);
+        return centeredColumn(
+          560,
+          const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          (padding) => ListView(
+            padding: padding,
+            children: [
+              _WideTempo(controller: c, dial: dial),
+              const SizedBox(height: 20),
+              ...cards,
+            ],
           ),
-        ),
-      );
-    }
-    return centeredColumn(
-      560,
-      const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      (padding) => ListView(
-        padding: padding,
-        children: [...tempo, const SizedBox(height: 16), ...cards],
-      ),
+        );
+      },
     );
   }
 }
 
-class _TempoSection extends StatelessWidget {
-  const _TempoSection({required this.controller});
+/// The tempo for windows: the same knob as on a phone (with its scale marks, Start / Stop in
+/// the middle, mouse wheel to change the tempo), the tempo above it, the beat dots, and
+/// Slower / Tap / Faster centred below it on the knob's vertical axis.
+class _WideTempo extends StatelessWidget {
+  const _WideTempo({required this.controller, required this.dial});
   final MetronomeController controller;
+  final double dial;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final c = controller;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
+          key: const Key('dial-bpm'),
           borderRadius: BorderRadius.circular(16),
-          onTap: () => editTempo(context, controller),
+          onTap: () => editTempo(context, c),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-            child: Column(
-              children: [
-                Text(
-                  '${c.bpm}',
-                  key: const Key('bpm-value'),
-                  style: t.textTheme.displayLarge?.copyWith(
-                    fontSize: 96,
-                    fontWeight: FontWeight.w300,
-                    height: 1.05,
-                  ),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+            child: Semantics(
+              label: 'Tempo ${c.bpm} BPM. Tap to type a tempo',
+              excludeSemantics: true,
+              child: Text(
+                '${c.bpm}',
+                key: const Key('bpm-value'),
+                softWrap: false,
+                style: t.textTheme.displayLarge?.copyWith(
+                  fontSize: (dial * 0.30).clamp(72.0, 130.0),
+                  fontWeight: FontWeight.w400,
+                  height: 1.05,
                 ),
-                Text(
-                  'BPM · ${tempoName(c.bpm)}',
-                  style: t.textTheme.titleMedium?.copyWith(
-                    color: t.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            HoldRepeatButton(
-              icon: Icons.remove,
-              label: 'Slower',
-              onStep: () => c.nudgeBpm(-1),
-            ),
-            Expanded(
-              child: Slider(
-                value: c.bpm.toDouble(),
-                min: minBpm.toDouble(),
-                max: maxBpm.toDouble(),
-                divisions: maxBpm - minBpm,
-                label: '${c.bpm}',
-                onChanged: (v) => c.setBpm(v.round()),
+        Text(
+          'BPM · ${tempoName(c.bpm)}',
+          key: const Key('tempo-name'),
+          style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 14),
+        _BeatIndicator(controller: c),
+        const SizedBox(height: 18),
+        TempoDial(
+          key: const Key('tempo-dial'),
+          bpm: c.bpm,
+          size: dial,
+          onChanged: c.setBpm,
+          onCenterTap: c.togglePlay,
+          center: Semantics(
+            button: true,
+            label: c.playing ? 'Stop' : 'Start',
+            excludeSemantics: true,
+            onTap: c.togglePlay,
+            child: Container(
+              key: const Key('play-button'),
+              width: dial * 0.44,
+              height: dial * 0.44,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Palette.red),
+              child: Icon(
+                c.playing ? Icons.stop : Icons.play_arrow,
+                size: dial * 0.22,
+                color: Palette.onRed,
               ),
             ),
-            HoldRepeatButton(
-              icon: Icons.add,
-              label: 'Faster',
-              onStep: () => c.nudgeBpm(1),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 4),
-        OutlinedButton.icon(
-          key: const Key('tap-tempo'),
-          onPressed: () => c.tapTempo(),
-          icon: const Icon(Icons.touch_app_outlined),
-          label: const Text('Tap tempo'),
+        const SizedBox(height: 10),
+        // Tap sits exactly on the dial's axis: the two sides take equal room
+        SizedBox(
+          width: dial + 120,
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: HoldRepeatButton(
+                    icon: Icons.remove,
+                    label: 'Slower',
+                    size: 48,
+                    onStep: () => c.nudgeBpm(-1),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 20),
+              OutlinedButton.icon(
+                key: const Key('tap-tempo'),
+                onPressed: () => c.tapTempo(),
+                icon: const Icon(Icons.touch_app_outlined),
+                label: const Text('Tap tempo'),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: HoldRepeatButton(
+                    icon: Icons.add,
+                    label: 'Faster',
+                    size: 48,
+                    onStep: () => c.nudgeBpm(1),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

@@ -5,13 +5,30 @@ import '../state/decay_scale.dart';
 import '../state/metronome_controller.dart';
 import '../theme/app_theme.dart';
 import 'breakpoints.dart';
+import '../update/updater.dart';
 import 'settings_sheet.dart';
+import 'update_tile.dart';
 import 'voice_settings.dart';
 
-/// The click's five sounds and the voice, as plain rows. Tap one for its settings.
-class SoundsPage extends StatelessWidget {
-  const SoundsPage({super.key, required this.controller});
+/// The click's five sounds and the voice, as plain rows. Tap one for its settings: in a sheet
+/// on a phone, in a pane beside the list on a wide window.
+class SoundsPage extends StatefulWidget {
+  const SoundsPage({super.key, required this.controller, this.updates});
   final MetronomeController controller;
+
+  /// The app updater (Android and Windows); adds an "App" row at the foot of the list.
+  final UpdateController? updates;
+
+  @override
+  State<SoundsPage> createState() => _SoundsPageState();
+}
+
+/// What the wide window's settings pane shows: the voice, or one of the click sounds.
+const _voicePane = 'voice';
+
+class _SoundsPageState extends State<SoundsPage> {
+  MetronomeController get controller => widget.controller;
+  String _selected = SoundRole.values.first.name;
 
   String _summary(RoleSettings s) {
     final name = controller.library.byEngineId(s.soundId)?.name ?? 'Sound ${s.soundId}';
@@ -25,57 +42,134 @@ class SoundsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final cs = t.colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= twoColumnBreakpoint;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final c = controller;
-        return centeredColumn(
-          560,
-          const EdgeInsets.all(16),
-          (padding) => ListView(
-              padding: padding,
-              children: [
-                Text('Sounds', style: t.textTheme.headlineMedium),
-                const SizedBox(height: 16),
-                if (c.voiceAvailable || c.cuesAvailable) ...[
-                  _SoundRow(
-                    key: const Key('voice-row'),
-                    leading: Icon(Icons.record_voice_over, color: cs.primary),
-                    title: 'Voice',
-                    subtitle: voiceSummary(c) == 'Off'
-                        ? 'Off'
-                        : 'On: ${voiceSummary(c).toLowerCase()}',
-                    onTap: () => showSettingsSheet(
-                      context,
-                      title: 'Voice',
-                      listenable: c,
-                      body: (_) => VoiceSettings(controller: c),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                ],
-                Text('Click sounds',
-                    style: t.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 8),
-                for (final r in SoundRole.values) ...[
-                  _SoundRow(
-                    key: Key('row-${r.name}'),
-                    title: r.label,
-                    subtitle: _summary(c.role(r)),
-                    trailing: IconButton.filledTonal(
-                      key: Key('preview-${r.name}'),
-                      tooltip: 'Preview ${r.label}',
-                      color: Palette.redTint,
-                      onPressed: () => c.previewRole(r),
-                      icon: const Icon(Icons.volume_up),
-                    ),
-                    onTap: () => _openRole(context, r),
-                  ),
-                  const SizedBox(height: 10),
-                ],
+        final hasVoice = c.voiceAvailable || c.cuesAvailable;
+        if (_selected == _voicePane && !hasVoice) _selected = SoundRole.values.first.name;
+        List<Widget> rows() => [
+              Text('Sounds', style: t.textTheme.headlineMedium),
+              const SizedBox(height: 16),
+              if (hasVoice) ...[
+                _SoundRow(
+                  key: const Key('voice-row'),
+                  selected: wide && _selected == _voicePane,
+                  leading: Icon(Icons.record_voice_over, color: cs.primary),
+                  title: 'Voice',
+                  subtitle: voiceSummary(c) == 'Off' ? 'Off' : 'On: ${voiceSummary(c).toLowerCase()}',
+                  onTap: () {
+                    if (wide) {
+                      setState(() => _selected = _voicePane);
+                    } else {
+                      showSettingsSheet(
+                        context,
+                        title: 'Voice',
+                        listenable: c,
+                        body: (_) => VoiceSettings(controller: c),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 22),
               ],
-            ));
+              Text('Click sounds', style: t.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              for (final r in SoundRole.values) ...[
+                _SoundRow(
+                  key: Key('row-${r.name}'),
+                  selected: wide && _selected == r.name,
+                  title: r.label,
+                  subtitle: _summary(c.role(r)),
+                  trailing: IconButton.filledTonal(
+                    key: Key('preview-${r.name}'),
+                    tooltip: 'Preview ${r.label}',
+                    color: Palette.redTint,
+                    onPressed: () => c.previewRole(r),
+                    icon: const Icon(Icons.volume_up),
+                  ),
+                  onTap: () {
+                    if (wide) {
+                      setState(() => _selected = r.name);
+                    } else {
+                      _openRole(context, r);
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (widget.updates != null) ...[
+                const SizedBox(height: 14),
+                Text('App', style: t.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                UpdateTile(controller: widget.updates!),
+              ],
+            ];
+        if (!wide) {
+          return centeredColumn(
+            560,
+            const EdgeInsets.all(16),
+            (padding) => ListView(padding: padding, children: rows()),
+          );
+        }
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1400),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: ListView(padding: const EdgeInsets.fromLTRB(24, 16, 12, 24), children: rows()),
+                ),
+                Expanded(
+                  flex: 6,
+                  child: ListView(
+                    key: const Key('sounds-pane'),
+                    padding: const EdgeInsets.fromLTRB(12, 16, 24, 24),
+                    children: [_pane(context)],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       },
+    );
+  }
+
+  /// The settings of the selected row, beside the list.
+  Widget _pane(BuildContext context) {
+    final t = Theme.of(context);
+    final c = controller;
+    final isVoice = _selected == _voicePane;
+    final role = SoundRole.values.firstWhere((r) => r.name == _selected, orElse: () => SoundRole.values.first);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(isVoice ? 'Voice' : role.label, style: t.textTheme.titleLarge)),
+                if (!isVoice)
+                  IconButton.filledTonal(
+                    key: const Key('pane-preview'),
+                    tooltip: 'Preview ${role.label}',
+                    color: Palette.redTint,
+                    onPressed: () => c.previewRole(role),
+                    icon: const Icon(Icons.volume_up),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (isVoice) VoiceSettings(controller: c) else _RoleSettings(controller: c, role: role),
+          ],
+        ),
+      ),
     );
   }
 
@@ -103,10 +197,13 @@ class _SoundRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.selected = false,
     this.leading,
     this.trailing,
   });
 
+  /// Wide windows: this row's settings are showing in the pane beside the list.
+  final bool selected;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -118,6 +215,10 @@ class _SoundRow extends StatelessWidget {
     final t = Theme.of(context);
     final cs = t.colorScheme;
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? Palette.redTint : cs.outlineVariant, width: selected ? 1.5 : 1),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,

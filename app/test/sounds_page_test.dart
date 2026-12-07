@@ -32,7 +32,7 @@ void main() {
     }
     // the sliders live in the sheet, not on the page
     expect(find.byType(Slider), findsNothing);
-    expect(find.text('Woodblock · +4 st'), findsOneWidget, reason: 'Accent: sound and pitch');
+    expect(find.text('Woodblock · -4 st'), findsOneWidget, reason: 'Beat: sound and pitch');
     expect(find.text('Cowbell'), findsWidgets);
     expect(find.text('Click sounds'), findsOneWidget);
   });
