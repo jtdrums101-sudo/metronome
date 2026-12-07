@@ -112,7 +112,7 @@ class _HomeShellState extends State<HomeShell> {
       (Icons.timer_outlined, Icons.timer, 'Metronome'),
       (Icons.queue_music_outlined, Icons.queue_music, 'Songs'),
       (Icons.playlist_play_outlined, Icons.playlist_play, 'Playlists'),
-      (Icons.graphic_eq, Icons.graphic_eq, 'Sounds'),
+      (Icons.settings_outlined, Icons.settings, 'Settings'),
       if (widget.tuner != null)
         (Icons.music_note_outlined, Icons.music_note, 'Tuner'),
     ];

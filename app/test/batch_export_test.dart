@@ -60,11 +60,11 @@ void main() {
         const ExportOptions(format: ExportFormat.wav24, mono: true, includeClick: true, includeVoice: false, includeCues: true),
       );
       expect(r, isNotNull);
-      expect(r!.fileName, 'Metronomex songs.zip');
+      expect(r!.fileName, 'MetronomeX songs.zip');
       expect(r.count, 3);
       expect(dest.lastRequest!.mimeType, 'application/zip');
       expect(r.fileNames, ['Blue Monk.wav', 'Odd meter.wav', 'Ramp.wav']);
-      final zip = unzip(dest.saved['Metronomex songs.zip']!);
+      final zip = unzip(dest.saved['MetronomeX songs.zip']!);
       expect(zip.files.map((f) => f.name), ['Blue Monk.wav', 'Odd meter.wav', 'Ramp.wav']);
       for (final f in zip.files) {
         expect(f.size, 1000, reason: '${f.name} holds the bytes the engine wrote');
@@ -89,7 +89,7 @@ void main() {
       );
       expect(seen, ['A', 'B', 'C']);
       expect(engine.lastExport, (format: AudioFileFormat.flac, bits: 16, sampleRate: 44100, channels: 2));
-      final zip = unzip(dest.saved['Metronomex songs.zip']!);
+      final zip = unzip(dest.saved['MetronomeX songs.zip']!);
       expect(zip.files.map((f) => f.name), ['A.flac', 'B.flac', 'C.flac']);
     });
 
@@ -259,11 +259,11 @@ void main() {
 
       await tester.tap(find.byKey(const Key('batch-export-button')));
       await tester.pumpAndSettle();
-      expect(dest.saved.keys, ['Metronomex songs.zip']);
+      expect(dest.saved.keys, ['MetronomeX songs.zip']);
       final zip = unzip(dest.saved.values.single);
       expect(zip.files.map((f) => f.name), ['Blue Monk.wav', 'Warm-up ramp.wav']);
       expect(find.byKey(const Key('batch-done')), findsOneWidget);
-      expect(find.textContaining('Saved 2 songs in Metronomex songs.zip'), findsOneWidget);
+      expect(find.textContaining('Saved 2 songs in MetronomeX songs.zip'), findsOneWidget);
     });
 
     testWidgets('select none disables Export; select all brings everything back', (tester) async {

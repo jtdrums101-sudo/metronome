@@ -75,7 +75,7 @@ void main() {
   testWidgets('there is no Tuner tab unless it is enabled (Windows)', (tester) async {
     final r = await pump(tester, enable: false);
     expect(find.text('Tuner'), findsNothing);
-    expect(find.text('Sounds'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     await r.finish();
   });
 

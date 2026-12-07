@@ -46,7 +46,7 @@ Future<void> swipeInLeftMargin(WidgetTester tester) async {
 void main() {
   testWidgets('every main screen scrolls from the side margins in landscape', (tester) async {
     await pump(tester);
-    for (final tab in ['Metronome', 'Songs', 'Playlists', 'Sounds']) {
+    for (final tab in ['Metronome', 'Songs', 'Playlists', 'Settings']) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
       expect(offsetOfFirstScrollable(tester), 0, reason: '$tab starts at the top');

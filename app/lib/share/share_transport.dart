@@ -54,7 +54,7 @@ class SystemShareTransport implements ShareTransport {
   Future<PickedFile?> pick() async {
     // Any file type: Android's picker does not know ".metro", and sharing apps may
     // rename files. A file that is not ours is refused when it is read.
-    final f = await FilePicker.pickFile(dialogTitle: 'Choose a Metronomex file');
+    final f = await FilePicker.pickFile(dialogTitle: 'Choose a MetronomeX file');
     if (f == null) return null;
     return PickedFile(name: f.name, bytes: await f.readAsBytes());
   }

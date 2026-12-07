@@ -19,7 +19,7 @@ Future<FakeEngine> open(WidgetTester tester, {bool voices = true, Size size = co
     cues: voices ? const CueLibrary([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) : const CueLibrary([]),
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Sounds'));
+  await tester.tap(find.text('Settings'));
   await tester.pumpAndSettle();
   return engine;
 }

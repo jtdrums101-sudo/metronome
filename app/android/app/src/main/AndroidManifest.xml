@@ -9,7 +9,7 @@
     <!-- the in-app updater opens the system installer on the downloaded update -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
-        android:label="Metronomex"
+        android:label="MetronomeX"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

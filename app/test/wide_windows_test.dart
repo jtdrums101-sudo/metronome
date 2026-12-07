@@ -230,7 +230,7 @@ void main() {
 
       testWidgets('Sounds: every row, its settings and the voice', (tester) async {
         await open(tester, size);
-        await tab(tester, 'Sounds');
+        await tab(tester, 'Settings');
         for (final r in SoundRole.values) {
           expect(find.byKey(Key('row-${r.name}')), findsOneWidget, reason: r.label);
           expect(find.byKey(Key('preview-${r.name}')), findsOneWidget);
@@ -257,7 +257,7 @@ void main() {
   testWidgets('large text on a laptop window: every tab still fits', (tester) async {
     await open(tester, const Size(1366, 768), textScale: 1.5);
     expect(tester.takeException(), isNull);
-    for (final name in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
+    for (final name in ['Songs', 'Playlists', 'Settings', 'Metronome']) {
       await tab(tester, name);
       expect(tester.takeException(), isNull, reason: name);
     }
@@ -266,7 +266,7 @@ void main() {
   testWidgets('a sound changed on the Sounds page is still there after a restart', (tester) async {
     final repo = MemorySettingsRepository();
     await open(tester, const Size(1920, 1080), settings: repo);
-    await tab(tester, 'Sounds');
+    await tab(tester, 'Settings');
     await tester.tap(find.byKey(const Key('row-beat')));
     await tester.pumpAndSettle();
     // pitch slider in the pane: drag it left

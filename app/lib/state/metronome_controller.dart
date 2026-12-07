@@ -55,7 +55,7 @@ class MetronomeController extends ChangeNotifier {
   void _updateBanner() {
     final song = _activeSong;
     unawaited(keeper.start(
-      label: song != null ? 'Playing ${song.name}' : 'Metronomex is running',
+      label: song != null ? 'Playing ${song.name}' : 'MetronomeX is running',
       bpm: song == null ? _bpm : null,
     ));
   }

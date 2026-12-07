@@ -35,7 +35,7 @@ class PlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val s = MediaSession(this, "Metronomex")
+        val s = MediaSession(this, "MetronomeX")
         s.setCallback(object : MediaSession.Callback() {
             override fun onPause() {
                 dispatch("stop")
@@ -64,7 +64,7 @@ class PlaybackService : Service() {
             COMMANDS[action]?.let { dispatch(it) }
             return START_NOT_STICKY
         }
-        val text = intent?.getStringExtra(EXTRA_TEXT) ?: "Metronomex is running"
+        val text = intent?.getStringExtra(EXTRA_TEXT) ?: "MetronomeX is running"
         val bpm = intent?.getIntExtra(EXTRA_BPM, NO_BPM) ?: NO_BPM
         createChannel()
         updateSession(text, bpm)
@@ -82,13 +82,13 @@ class PlaybackService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = NotificationChannel(CHANNEL_ID, "Metronomex playback", NotificationManager.IMPORTANCE_LOW)
-        channel.description = "Shown while Metronomex is playing, with Stop and tempo buttons"
+        val channel = NotificationChannel(CHANNEL_ID, "MetronomeX playback", NotificationManager.IMPORTANCE_LOW)
+        channel.description = "Shown while MetronomeX is playing, with Stop and tempo buttons"
         channel.setShowBadge(false)
         manager.createNotificationChannel(channel)
     }
 
-    private fun title(bpm: Int) = if (bpm == NO_BPM) "Metronomex" else "$bpm BPM"
+    private fun title(bpm: Int) = if (bpm == NO_BPM) "MetronomeX" else "$bpm BPM"
 
     private fun updateSession(text: String, bpm: Int) {
         val s = session ?: return

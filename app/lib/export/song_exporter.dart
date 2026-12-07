@@ -123,7 +123,7 @@ class SongExporter {
     ExportOptions options, {
     void Function(int done, int total, String songName)? onProgress,
     bool Function()? cancelled,
-    String zipName = 'Metronomex songs',
+    String zipName = 'MetronomeX songs',
   }) async {
     final usable = [for (final s in songs) if (s.sections.isNotEmpty) s];
     final skipped = [for (final s in songs) if (s.sections.isEmpty) s.name.isEmpty ? 'Untitled' : s.name];

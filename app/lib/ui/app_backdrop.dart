@@ -124,19 +124,6 @@ class _BackdropPainter extends CustomPainter {
           ..color = Palette.redTint.withValues(alpha: major ? 0.34 : (mid ? 0.26 : 0.18)),
       );
     }
-    // a lit arc on the outer ring, like the gauge on the knob
-    canvas.drawArc(
-      Rect.fromCircle(center: centre, radius: base * (0.5 + 4 * 0.24)),
-      math.pi / 2 * 0.47, // from 42 to 88 degrees: clear of the tempo number
-      math.pi / 2 * 0.51,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..isAntiAlias = true
-        ..strokeWidth = hair * 3
-        ..color = Palette.redBright.withValues(alpha: 0.38),
-    );
   }
 
   /// The metronome, tucked into the lower right corner, tilted and partly off the edge, so it

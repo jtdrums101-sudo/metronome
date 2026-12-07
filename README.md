@@ -1,4 +1,4 @@
-# Metronomex
+# MetronomeX
 
 A metronome and click-track app.
 
@@ -14,7 +14,7 @@ Working and tested:
   volume, looping, live output, WAV export (16/24/32-bit) from the same renderer.
 - App: tempo (slider, ±, hold-to-repeat, type-in, tap tempo), time signature
   with presets and accent grouping, subdivision, count-in, beat indicator,
-  Sounds tab (sound/pitch/decay/volume per role, preview, reset).
+  Settings tab (sound/pitch/decay/volume per role, preview, reset).
 
 - Sound library: 22 real recordings (6 woodblocks, claves, log drums, cowbells,
   agogo, hi-hats, cajon, clap) from VCSL (CC0). Rebuild with
@@ -45,7 +45,7 @@ Working and tested:
   (`file_picker`); the whole file is held in memory, so very large WAVs are flagged.
   MP3 is not offered: the usual encoder (LAME) is LGPL and needs a licensing decision.
 
-- Name and icon: the app is called Metronomex. The icon is drawn by `tools/make_icon.py` into
+- Name and icon: the app is called MetronomeX. The icon is drawn by `tools/make_icon.py` into
   `app/assets/icon/`; `cd app && dart run flutter_launcher_icons` writes the Android and
   Windows icons from it. Still to settle before a Play Store release: the Android application
   id (`com.example.metronome_app`), which cannot change once uploaded.
@@ -158,10 +158,10 @@ named `build-<run number>` with two files: `metronomex.apk` and `metronomex-wind
 The app reads the newest release (the repository is public, so no login is needed):
 
 - At launch it checks quietly and shows "Update available" only when a newer build exists.
-- **Sounds tab → App → Check / Update** does the same on demand.
+- **Settings tab → App → Check / Update** does the same on demand.
 - **Android:** downloads the APK and opens the system installer; tap Install. The build is
   signed with the same key, so it replaces the old one and keeps its data. The first time,
-  Android asks to allow installs from Metronomex.
+  Android asks to allow installs from MetronomeX.
 - **Windows:** downloads the zip, unpacks it, closes the app, swaps the files, restarts it
   (the old version is restored if the copy fails). The app folder must be writable
   (not `C:\Program Files`).

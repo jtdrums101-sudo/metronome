@@ -50,7 +50,7 @@ class _SoundsPageState extends State<SoundsPage> {
         final hasVoice = c.voiceAvailable || c.cuesAvailable;
         if (_selected == _voicePane && !hasVoice) _selected = SoundRole.values.first.name;
         List<Widget> rows() => [
-              Text('Sounds', style: t.textTheme.headlineMedium),
+              Text('Settings', style: t.textTheme.headlineMedium),
               const SizedBox(height: 16),
               if (hasVoice) ...[
                 _SoundRow(

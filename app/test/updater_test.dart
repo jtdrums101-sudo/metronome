@@ -231,13 +231,13 @@ void main() {
     test('the script waits for the app, swaps the files, restores on failure and restarts', () {
       final s = buildWindowsUpdateScript(
         pid: 4242,
-        appDir: r"C:\Apps\It's Metronomex",
+        appDir: r"C:\Apps\It's MetronomeX",
         newDir: r'C:\Temp\new',
         backupDir: r'C:\Temp\backup',
         exeName: 'metronome_app.exe',
       );
       expect(s, contains('Wait-Process -Id 4242'));
-      expect(s, contains(r"$app = 'C:\Apps\It''s Metronomex'")); // quotes doubled
+      expect(s, contains(r"$app = 'C:\Apps\It''s MetronomeX'")); // quotes doubled
       expect(s.indexOf(r'robocopy $app $backup'), lessThan(s.indexOf(r'robocopy $new $app')));
       expect(s, contains(r'if ($LASTEXITCODE -ge 8)'));
       expect(s, contains(r'robocopy $backup $app'));
@@ -387,13 +387,13 @@ void main() {
 
     testWidgets('the Sounds tab has the Updates row only when an updater exists', (tester) async {
       await launch(tester, null);
-      await tester.tap(find.descendant(of: find.byKey(const Key('nav-bar')), matching: find.text('Sounds')));
+      await tester.tap(find.descendant(of: find.byKey(const Key('nav-bar')), matching: find.text('Settings')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('update-tile')), findsNothing);
 
       final u = UpdateController(source: FakeSource(null), installer: FakeInstaller(), currentBuild: 3);
       await launch(tester, u);
-      await tester.tap(find.descendant(of: find.byKey(const Key('nav-bar')), matching: find.text('Sounds')));
+      await tester.tap(find.descendant(of: find.byKey(const Key('nav-bar')), matching: find.text('Settings')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.byKey(const Key('update-tile')), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Installed: build 3'), findsOneWidget);

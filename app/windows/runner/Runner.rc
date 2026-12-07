@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Metronomex" "\0"
-            VALUE "FileDescription", "Metronomex" "\0"
+            VALUE "CompanyName", "MetronomeX" "\0"
+            VALUE "FileDescription", "MetronomeX" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Metronomex" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Metronomex. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Metronomex.exe" "\0"
-            VALUE "ProductName", "Metronomex" "\0"
+            VALUE "InternalName", "MetronomeX" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 MetronomeX. All rights reserved." "\0"
+            VALUE "OriginalFilename", "MetronomeX.exe" "\0"
+            VALUE "ProductName", "MetronomeX" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

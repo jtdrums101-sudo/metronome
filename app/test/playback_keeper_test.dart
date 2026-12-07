@@ -44,12 +44,12 @@ void main() {
     test('asks for notification permission once, then starts the service with the label', () async {
       final k = AndroidPlaybackKeeper();
       await k.start(label: 'Playing My song');
-      await k.start(label: 'Metronomex is running');
+      await k.start(label: 'MetronomeX is running');
       expect(calls.map((c) => c.method),
           ['requestNotificationPermission', 'start', 'start'],
           reason: 'permission is requested only the first time');
       expect(calls[1].arguments, {'text': 'Playing My song'});
-      expect(calls[2].arguments, {'text': 'Metronomex is running'});
+      expect(calls[2].arguments, {'text': 'MetronomeX is running'});
     });
 
     test('the tempo goes along only when given, and button presses reach onCommand', () async {
@@ -103,9 +103,9 @@ void main() {
 
     test('live metronome: start on play, stop on stop', () async {
       c.play();
-      expect(keeper.calls, ['start:Metronomex is running@120']);
+      expect(keeper.calls, ['start:MetronomeX is running@120']);
       c.stop();
-      expect(keeper.calls, ['start:Metronomex is running@120', 'stop']);
+      expect(keeper.calls, ['start:MetronomeX is running@120', 'stop']);
     });
 
     test('a song names itself in the notification', () {
@@ -122,7 +122,7 @@ void main() {
     test('switching from the metronome to a song restarts without a stop in between', () {
       c.play();
       c.playSong(const Song(id: 's', name: 'S', sections: [SongSection()]));
-      expect(keeper.calls, ['start:Metronomex is running@120', 'start:Playing S']);
+      expect(keeper.calls, ['start:MetronomeX is running@120', 'start:Playing S']);
       c.stop();
     });
 
@@ -137,7 +137,7 @@ void main() {
     test('the banner shows the tempo and follows tempo changes while the metronome plays', () {
       c.play();
       c.setBpm(90);
-      expect(keeper.calls.last, 'start:Metronomex is running@90');
+      expect(keeper.calls.last, 'start:MetronomeX is running@90');
       c.stop();
     });
 
@@ -148,7 +148,7 @@ void main() {
       keeper.onCommand!('tempoDown');
       keeper.onCommand!('tempoDown');
       expect(c.bpm, 119);
-      expect(keeper.calls.last, 'start:Metronomex is running@119');
+      expect(keeper.calls.last, 'start:MetronomeX is running@119');
       keeper.onCommand!('stop');
       expect(c.playing, isFalse);
       expect(keeper.calls.last, 'stop');
@@ -174,7 +174,7 @@ void main() {
       final c2 = MetronomeController(FakeEngine(), testLibrary, keeper: k2);
       c2.play();
       c2.dispose();
-      expect(k2.calls, ['start:Metronomex is running@120', 'stop']);
+      expect(k2.calls, ['start:MetronomeX is running@120', 'stop']);
     });
   });
 }

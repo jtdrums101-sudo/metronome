@@ -70,7 +70,7 @@ Future<String> _httpGet(Uri url) async {
   try {
     final req = await client.getUrl(url);
     req.headers.set('Accept', 'application/vnd.github+json');
-    req.headers.set('User-Agent', 'Metronomex-updater');
+    req.headers.set('User-Agent', 'MetronomeX-updater');
     final res = await req.close().timeout(const Duration(seconds: 20));
     if (res.statusCode != 200) {
       await res.drain<void>();
@@ -102,7 +102,7 @@ Future<void> downloadFile(Uri url, File dest, void Function(double? fraction) on
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final req = await client.getUrl(url); // follows GitHub's redirect to the file host
-    req.headers.set('User-Agent', 'Metronomex-updater');
+    req.headers.set('User-Agent', 'MetronomeX-updater');
     final res = await req.close();
     if (res.statusCode != 200) {
       await res.drain<void>();
@@ -162,7 +162,7 @@ class AndroidUpdateInstaller implements UpdateInstaller {
     final result = await _channel.invokeMethod<String>('installApk', {'path': file.path});
     if (result == 'needsPermission') {
       throw const UpdateNeedsPermission(
-          'Allow installing from Metronomex in the screen that just opened, then press Update again.');
+          'Allow installing from MetronomeX in the screen that just opened, then press Update again.');
     }
   }
 }
@@ -232,8 +232,8 @@ class WindowsUpdateInstaller implements UpdateInstaller {
       await probe.delete();
     } on FileSystemException {
       throw const UpdateNeedsPermission(
-          'The app folder is read-only. Move the Metronomex folder somewhere you can write to '
-          '(Desktop, Documents, C:\\Metronomex) and try again.');
+          'The app folder is read-only. Move the MetronomeX folder somewhere you can write to '
+          '(Desktop, Documents, C:\\MetronomeX) and try again.');
     }
     final sep = Platform.pathSeparator;
     if (await _work.exists()) await _work.delete(recursive: true);

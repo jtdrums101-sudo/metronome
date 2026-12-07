@@ -16,7 +16,7 @@ const shareExtension = 'metro';
 /// Files bigger than this are not ours (a few hundred songs fit in well under 1 MB).
 const maxShareBytes = 8 * 1024 * 1024;
 
-/// The file could not be read as a Metronomex file; [message] is fit to show the user.
+/// The file could not be read as a MetronomeX file; [message] is fit to show the user.
 class ShareFormatException implements Exception {
   const ShareFormatException(this.message);
   final String message;
@@ -60,20 +60,20 @@ class ShareBundle {
   /// from a newer version, or has nothing usable in it is refused with a clear message.
   static ShareBundle parse(Uint8List bytes) {
     if (bytes.length > maxShareBytes) {
-      throw const ShareFormatException('That file is too big to be a Metronomex file.');
+      throw const ShareFormatException('That file is too big to be a MetronomeX file.');
     }
     final Object? data;
     try {
       data = jsonDecode(utf8.decode(bytes));
     } catch (_) {
-      throw const ShareFormatException("That doesn't look like a Metronomex file.");
+      throw const ShareFormatException("That doesn't look like a MetronomeX file.");
     }
     if (data is! Map<String, dynamic> || data['format'] != shareFormat) {
-      throw const ShareFormatException("That doesn't look like a Metronomex file.");
+      throw const ShareFormatException("That doesn't look like a MetronomeX file.");
     }
     final v = data['version'];
     if (v is! int || v < 1) {
-      throw const ShareFormatException("That doesn't look like a Metronomex file.");
+      throw const ShareFormatException("That doesn't look like a MetronomeX file.");
     }
     if (v > shareVersion) {
       throw const ShareFormatException(
@@ -103,7 +103,7 @@ class ShareBundle {
   /// "Blue Monk.metro", safe to use as a file name on every system.
   static String fileNameFor(String name) {
     final clean = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '').trim();
-    return '${clean.isEmpty ? 'Metronomex' : clean}.$shareExtension';
+    return '${clean.isEmpty ? 'MetronomeX' : clean}.$shareExtension';
   }
 }
 

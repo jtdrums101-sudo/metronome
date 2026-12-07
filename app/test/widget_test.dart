@@ -212,7 +212,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
+      for (final tab in ['Songs', 'Playlists', 'Settings', 'Metronome']) {
         await tester.tap(find.text(tab));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'tab $tab');
@@ -229,7 +229,7 @@ void main() {
 
   testWidgets('sounds tab previews a role and edits its pitch', (tester) async {
     final engine = await pumpApp(tester);
-    await tester.tap(find.text('Sounds'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('preview-accent')));
     expect(engine.previews, [SoundRole.accent]);

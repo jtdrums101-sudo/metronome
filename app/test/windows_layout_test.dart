@@ -63,14 +63,14 @@ void main() {
       await open(tester, const Size(1100, 800));
       expect(find.byKey(const Key('nav-rail')), findsOneWidget);
       expect(find.byKey(const Key('nav-bar')), findsNothing);
-      for (final tab in ['Metronome', 'Songs', 'Playlists', 'Sounds']) {
+      for (final tab in ['Metronome', 'Songs', 'Playlists', 'Settings']) {
         expect(
           find.text(tab),
           findsOneWidget,
           reason: '$tab is labelled in the rail',
         );
       }
-      await tester.tap(find.text('Sounds'));
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Click sounds'), findsOneWidget);
       await tester.tap(find.text('Metronome'));
@@ -117,7 +117,7 @@ void main() {
       tester,
     ) async {
       await open(tester, const Size(1000, 480));
-      for (final tab in ['Songs', 'Playlists', 'Sounds', 'Metronome']) {
+      for (final tab in ['Songs', 'Playlists', 'Settings', 'Metronome']) {
         await tester.tap(find.text(tab));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: tab);
