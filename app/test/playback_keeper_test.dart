@@ -10,7 +10,10 @@ import 'controller_test.dart' show testLibrary;
 class RecordingKeeper implements PlaybackKeeper {
   final List<String> calls = [];
   @override
-  Future<void> start({required String label}) async => calls.add('start:$label');
+  void Function(String command)? onCommand;
+  @override
+  Future<void> start({required String label, int? bpm}) async =>
+      calls.add(bpm == null ? 'start:$label' : 'start:$label@$bpm');
   @override
   Future<void> stop() async => calls.add('stop');
 }
@@ -47,6 +50,20 @@ void main() {
           reason: 'permission is requested only the first time');
       expect(calls[1].arguments, {'text': 'Playing My song'});
       expect(calls[2].arguments, {'text': 'Metronomex is running'});
+    });
+
+    test('the tempo goes along only when given, and button presses reach onCommand', () async {
+      final k = AndroidPlaybackKeeper();
+      await k.start(label: 'x', bpm: 100);
+      expect(calls.last.arguments, {'text': 'x', 'bpm': 100});
+      final got = <String>[];
+      k.onCommand = got.add;
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        'metronome/playback',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('command', 'tempoUp')),
+        (_) {},
+      );
+      expect(got, ['tempoUp']);
     });
 
     test('stop tells the service to stop', () async {
@@ -86,9 +103,9 @@ void main() {
 
     test('live metronome: start on play, stop on stop', () async {
       c.play();
-      expect(keeper.calls, ['start:Metronomex is running']);
+      expect(keeper.calls, ['start:Metronomex is running@120']);
       c.stop();
-      expect(keeper.calls, ['start:Metronomex is running', 'stop']);
+      expect(keeper.calls, ['start:Metronomex is running@120', 'stop']);
     });
 
     test('a song names itself in the notification', () {
@@ -105,7 +122,7 @@ void main() {
     test('switching from the metronome to a song restarts without a stop in between', () {
       c.play();
       c.playSong(const Song(id: 's', name: 'S', sections: [SongSection()]));
-      expect(keeper.calls, ['start:Metronomex is running', 'start:Playing S']);
+      expect(keeper.calls, ['start:Metronomex is running@120', 'start:Playing S']);
       c.stop();
     });
 
@@ -117,12 +134,47 @@ void main() {
       expect(c.playing, isFalse);
     });
 
+    test('the banner shows the tempo and follows tempo changes while the metronome plays', () {
+      c.play();
+      c.setBpm(90);
+      expect(keeper.calls.last, 'start:Metronomex is running@90');
+      c.stop();
+    });
+
+    test('banner buttons: tempo down/up by 1, stop', () {
+      c.play();
+      keeper.onCommand!('tempoUp');
+      expect(c.bpm, 121);
+      keeper.onCommand!('tempoDown');
+      keeper.onCommand!('tempoDown');
+      expect(c.bpm, 119);
+      expect(keeper.calls.last, 'start:Metronomex is running@119');
+      keeper.onCommand!('stop');
+      expect(c.playing, isFalse);
+      expect(keeper.calls.last, 'stop');
+    });
+
+    test('a song has no tempo buttons: the banner shows no tempo and ignores them', () {
+      c.playSong(const Song(id: 's', name: 'S', sections: [SongSection()]));
+      final bpm = c.bpm;
+      keeper.onCommand!('tempoUp');
+      expect(c.bpm, bpm);
+      expect(keeper.calls.last, 'start:Playing S');
+      c.stop();
+    });
+
+    test('tempo buttons do nothing while stopped', () {
+      keeper.onCommand!('tempoUp');
+      expect(c.bpm, 120);
+      expect(keeper.calls, isEmpty);
+    });
+
     test('disposing while playing stops the service', () {
       final k2 = RecordingKeeper();
       final c2 = MetronomeController(FakeEngine(), testLibrary, keeper: k2);
       c2.play();
       c2.dispose();
-      expect(k2.calls, ['start:Metronomex is running', 'stop']);
+      expect(k2.calls, ['start:Metronomex is running@120', 'stop']);
     });
   });
 }

@@ -29,6 +29,31 @@ class MetronomeController extends ChangeNotifier {
     _pushVoice();
     _pushCues();
     _pushSong();
+    keeper.onCommand = _onBannerCommand;
+  }
+
+  /// Tempo step of the notification banner's buttons.
+  static const bannerTempoStep = 1;
+
+  void _onBannerCommand(String command) {
+    switch (command) {
+      case 'stop':
+        if (_playing) stop();
+        notifyListeners();
+      case 'tempoDown':
+        if (_playing && _activeSong == null) nudgeBpm(-bannerTempoStep);
+      case 'tempoUp':
+        if (_playing && _activeSong == null) nudgeBpm(bannerTempoStep);
+    }
+  }
+
+  /// Shows the current state in the notification banner (live metronome: with the tempo).
+  void _updateBanner() {
+    final song = _activeSong;
+    unawaited(keeper.start(
+      label: song != null ? 'Playing ${song.name}' : 'Metronomex is running',
+      bpm: song == null ? _bpm : null,
+    ));
   }
 
   final MetroEngine engine;
@@ -92,6 +117,7 @@ class MetronomeController extends ChangeNotifier {
     if (v == _bpm) return;
     _bpm = v;
     _changed();
+    if (_playing && _activeSong == null) _updateBanner();
   }
 
   void nudgeBpm(int delta) => setBpm(_bpm + delta);
@@ -323,10 +349,7 @@ class MetronomeController extends ChangeNotifier {
     } else {
       engine.start();
     }
-    final label = _activeSong != null
-        ? 'Playing ${_activeSong!.name}'
-        : 'Metronomex is running';
-    unawaited(keeper.start(label: label));
+    _updateBanner();
     _playing = true;
     _pos = const Position();
     _poll?.cancel();

@@ -26,7 +26,9 @@ Song? lookup(String id) => {'a': a, 'b': b, 'c': c, 'e': empty}[id];
 class RecordingKeeper implements PlaybackKeeper {
   final List<String> calls = [];
   @override
-  Future<void> start({required String label}) async => calls.add('start');
+  void Function(String command)? onCommand;
+  @override
+  Future<void> start({required String label, int? bpm}) async => calls.add('start');
   @override
   Future<void> stop() async => calls.add('stop');
 }

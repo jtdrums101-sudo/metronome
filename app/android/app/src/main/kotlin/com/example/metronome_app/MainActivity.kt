@@ -12,12 +12,18 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        // the banner's buttons (stop, tempo down / up) go to the Dart side
+        PlaybackService.commandListener = { command ->
+            runOnUiThread { channel.invokeMethod("command", command) }
+        }
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {
                     try {
                         val intent = Intent(this, PlaybackService::class.java)
                             .putExtra(PlaybackService.EXTRA_TEXT, call.argument<String>("text"))
+                            .putExtra(PlaybackService.EXTRA_BPM, call.argument<Int>("bpm") ?: PlaybackService.NO_BPM)
                         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
                         result.success(null)
                     } catch (e: Exception) {
@@ -50,6 +56,11 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        PlaybackService.commandListener = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     companion object {
