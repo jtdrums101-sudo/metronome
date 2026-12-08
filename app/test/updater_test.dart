@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -239,7 +240,8 @@ void main() {
       expect(s, startsWith('@echo off'));
       expect(s, contains(r'set "APP=C:\Apps\MetronomeX 100%%"')); // percent signs doubled
       expect(s, contains(r'set "EXE=MetronomeX.exe"'));
-      expect(s, contains(r'>>"%APP%\%EXE%" (call;)')); // waits until the exe can be opened for writing
+      expect(s, contains('ping -n')); // a pause so the app can close first
+      expect(s, contains('/R:30')); // files still held are retried
       expect(s.indexOf(r'robocopy "%APP%" "%BACKUP%"'), lessThan(s.indexOf(r'robocopy "%NEW%" "%APP%"')));
       expect(s, contains('if errorlevel 8'));
       expect(s, contains(r'robocopy "%BACKUP%" "%APP%"'));
@@ -304,7 +306,13 @@ void main() {
           exeName: 'fake.cmd',
           logPath: log,
         ));
-      final r = await Process.run('cmd.exe', ['/c', bat.path]);
+      final ProcessResult r;
+      try {
+        r = await Process.run('cmd.exe', ['/c', bat.path]).timeout(const Duration(seconds: 40));
+      } on TimeoutException {
+        final l = File(log);
+        fail('the script hung. Log so far:\n${l.existsSync() ? l.readAsStringSync() : '(no log)'}');
+      }
       expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
       expect(File('$log').readAsStringSync(), contains('Starting the app'));
       expect(File('${app.path}\\fake.cmd').readAsStringSync(), contains('echo new'));

@@ -167,7 +167,8 @@ class AndroidUpdateInstaller implements UpdateInstaller {
   }
 }
 
-/// The batch script that swaps the new files in once the app has closed, puts the old
+/// The batch script that swaps the new files in once the app has closed (a short pause, then
+/// robocopy retries any file the closing app still holds), puts the old
 /// version back if the copy fails, starts the app again and logs each step to [logPath].
 /// (A plain .bat run by cmd.exe: no hidden PowerShell or policy bypass, which security
 /// software tends to block.)
@@ -180,7 +181,8 @@ String buildWindowsUpdateScript({
 }) {
   // inside set "X=..." only the percent sign needs care
   String v(String s) => s.replaceAll('%', '%%');
-  const quiet = '/E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP';
+  // /R:30 /W:1: a file still held by the closing app is retried for up to 30 seconds
+  const quiet = '/E /R:30 /W:1 /NFL /NDL /NJH /NJS /NP';
   return [
     '@echo off',
     'set "APP=${v(appDir)}"',
@@ -188,16 +190,8 @@ String buildWindowsUpdateScript({
     'set "BACKUP=${v(backupDir)}"',
     'set "EXE=${v(exeName)}"',
     'set "LOG=${v(logPath)}"',
-    'echo Updating: waiting for the app to close> "%LOG%"',
-    'set /a tries=0',
-    ':wait',
-    // opening the running exe for writing fails while it is still running
-    '( >>"%APP%\\%EXE%" (call;) ) 2>nul && goto swap',
-    'set /a tries+=1',
-    'if %tries% geq 60 goto swap',
-    'ping -n 2 127.0.0.1 >nul',
-    'goto wait',
-    ':swap',
+    'echo Updating: giving the app a moment to close> "%LOG%"',
+    'ping -n 4 127.0.0.1 >nul',
     'echo Backing up the current version>> "%LOG%"',
     'robocopy "%APP%" "%BACKUP%" $quiet >> "%LOG%" 2>&1',
     'echo Copying the new version>> "%LOG%"',
