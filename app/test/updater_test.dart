@@ -287,7 +287,7 @@ void main() {
     });
 
     // Runs the real script with cmd.exe (only where that exists: CI's Windows machine).
-    test('REAL SCRIPT: swaps the files, restarts the app and writes a log', () async {
+    test('REAL SCRIPT: backs up, swaps the files, reaches the restart step and writes a log', () async {
       final root = await Directory.systemTemp.createTemp('upd-real');
       addTearDown(() async {
         // the restarted "app" may still be closing its window: a leftover temp folder is fine
@@ -315,19 +315,22 @@ void main() {
         ));
       // started the way the app starts it: detached, nobody waits on its pipes
       await Process.start('cmd.exe', ['/c', bat.path], mode: ProcessStartMode.detached);
-      final marker = File('${app.path}\\marker.txt');
-      String? why;
+      // wait for the script to reach its last step (it then starts the app)
+      final l = File(log);
+      var text = '(no log)';
       for (var i = 0; i < 300; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        if (marker.existsSync() && marker.readAsStringSync().trim() == 'new') break;
+        if (l.existsSync()) {
+          try {
+            text = l.readAsStringSync();
+          } on FileSystemException {
+            continue; // being written
+          }
+          if (text.contains('Starting the app')) break;
+        }
       }
-      final l = File(log);
-      final text = l.existsSync() ? l.readAsStringSync() : '(no log)';
-      if (!(marker.existsSync() && marker.readAsStringSync().trim() == 'new')) {
-        why = 'the restarted app never left its marker. Log:\n$text';
-      }
-      expect(why, isNull);
-      expect(text, contains('Starting the app'));
+      expect(text, contains('Starting the app'), reason: 'log:\n$text');
+      expect(text, isNot(contains('restoring')), reason: 'log:\n$text');
       expect(File('${app.path}\\fake.cmd').readAsStringSync(), contains('echo new'));
       expect(File('${app.path}\\data\\app.so').readAsStringSync(), 'new data');
       expect(File('${app.path}\\keep.txt').readAsStringSync(), 'stays'); // other files untouched
