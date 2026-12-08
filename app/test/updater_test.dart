@@ -306,28 +306,26 @@ void main() {
           exeName: 'fake.cmd',
           logPath: log,
         ));
-      final ProcessResult r;
-      try {
-        r = await Process.run('cmd.exe', ['/c', bat.path]).timeout(const Duration(seconds: 40));
-      } on TimeoutException {
-        final l = File(log);
-        fail('the script hung. Log so far:\n${l.existsSync() ? l.readAsStringSync() : '(no log)'}');
+      // started the way the app starts it: detached, nobody waits on its pipes
+      await Process.start('cmd.exe', ['/c', bat.path], mode: ProcessStartMode.detached);
+      final marker = File('${app.path}\\marker.txt');
+      String? why;
+      for (var i = 0; i < 300; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (marker.existsSync() && marker.readAsStringSync().trim() == 'new') break;
       }
-      expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
-      expect(File('$log').readAsStringSync(), contains('Starting the app'));
+      final l = File(log);
+      final text = l.existsSync() ? l.readAsStringSync() : '(no log)';
+      if (!(marker.existsSync() && marker.readAsStringSync().trim() == 'new')) {
+        why = 'the restarted app never left its marker. Log:\n$text';
+      }
+      expect(why, isNull);
+      expect(text, contains('Starting the app'));
       expect(File('${app.path}\\fake.cmd').readAsStringSync(), contains('echo new'));
       expect(File('${app.path}\\data\\app.so').readAsStringSync(), 'new data');
       expect(File('${app.path}\\keep.txt').readAsStringSync(), 'stays'); // other files untouched
       expect(File('${root.path}\\backup\\fake.cmd').readAsStringSync(), contains('echo old'));
-      // the restarted "app" ran and left its marker
-      final marker = File('${app.path}\\marker.txt');
-      for (var i = 0; i < 100 && !marker.existsSync(); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      }
-      expect(marker.existsSync(), isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(marker.readAsStringSync().trim(), 'new');
-    }, skip: !Platform.isWindows ? 'needs cmd.exe (runs in CI on Windows)' : false);
+    }, timeout: const Timeout(Duration(seconds: 90)), skip: !Platform.isWindows ? 'needs cmd.exe (runs in CI on Windows)' : false);
 
     test('refuses a download without the app inside and never launches the script', () async {
       final root = await Directory.systemTemp.createTemp('upd-win2');
