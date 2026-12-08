@@ -289,7 +289,14 @@ void main() {
     // Runs the real script with cmd.exe (only where that exists: CI's Windows machine).
     test('REAL SCRIPT: swaps the files, restarts the app and writes a log', () async {
       final root = await Directory.systemTemp.createTemp('upd-real');
-      addTearDown(() => root.delete(recursive: true));
+      addTearDown(() async {
+        // the restarted "app" may still be closing its window: a leftover temp folder is fine
+        try {
+          await root.delete(recursive: true);
+        } on FileSystemException {
+          // ignore
+        }
+      });
       final app = Directory('${root.path}\\My App')..createSync(); // a space in the path on purpose
       final next = Directory('${root.path}\\new')..createSync();
       File('${app.path}\\fake.cmd').writeAsStringSync('@echo off\r\necho old> "%~dp0marker.txt"\r\n');
