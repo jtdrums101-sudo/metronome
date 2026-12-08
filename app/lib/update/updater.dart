@@ -167,34 +167,52 @@ class AndroidUpdateInstaller implements UpdateInstaller {
   }
 }
 
-/// The PowerShell script that swaps the new files in once the app has closed, puts the old
-/// version back if the copy fails, and starts the app again.
+/// The batch script that swaps the new files in once the app has closed, puts the old
+/// version back if the copy fails, starts the app again and logs each step to [logPath].
+/// (A plain .bat run by cmd.exe: no hidden PowerShell or policy bypass, which security
+/// software tends to block.)
 String buildWindowsUpdateScript({
-  required int pid,
   required String appDir,
   required String newDir,
   required String backupDir,
   required String exeName,
+  required String logPath,
 }) {
-  String q(String s) => "'${s.replaceAll("'", "''")}'";
+  // inside set "X=..." only the percent sign needs care
+  String v(String s) => s.replaceAll('%', '%%');
   const quiet = '/E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP';
-  return '''
-\$ErrorActionPreference = 'Continue'
-try { Wait-Process -Id $pid -Timeout 60 -ErrorAction SilentlyContinue } catch {}
-Start-Sleep -Milliseconds 700
-\$app = ${q(appDir)}
-\$new = ${q(newDir)}
-\$backup = ${q(backupDir)}
-robocopy \$app \$backup $quiet | Out-Null
-robocopy \$new \$app $quiet | Out-Null
-if (\$LASTEXITCODE -ge 8) {
-  robocopy \$backup \$app $quiet | Out-Null
-}
-Start-Process -FilePath (Join-Path \$app ${q(exeName)}) -WorkingDirectory \$app
-''';
+  return [
+    '@echo off',
+    'set "APP=${v(appDir)}"',
+    'set "NEW=${v(newDir)}"',
+    'set "BACKUP=${v(backupDir)}"',
+    'set "EXE=${v(exeName)}"',
+    'set "LOG=${v(logPath)}"',
+    'echo Updating: waiting for the app to close> "%LOG%"',
+    'set /a tries=0',
+    ':wait',
+    // opening the running exe for writing fails while it is still running
+    '( >>"%APP%\\%EXE%" (call;) ) 2>nul && goto swap',
+    'set /a tries+=1',
+    'if %tries% geq 60 goto swap',
+    'ping -n 2 127.0.0.1 >nul',
+    'goto wait',
+    ':swap',
+    'echo Backing up the current version>> "%LOG%"',
+    'robocopy "%APP%" "%BACKUP%" $quiet >> "%LOG%" 2>&1',
+    'echo Copying the new version>> "%LOG%"',
+    'robocopy "%NEW%" "%APP%" $quiet >> "%LOG%" 2>&1',
+    'if errorlevel 8 (',
+    '  echo The copy failed, restoring the old version>> "%LOG%"',
+    '  robocopy "%BACKUP%" "%APP%" $quiet >> "%LOG%" 2>&1',
+    ')',
+    'echo Starting the app>> "%LOG%"',
+    'start "" /D "%APP%" "%APP%\\%EXE%"',
+    '',
+  ].join('\r\n').replaceAll(r'$quiet', quiet);
 }
 
-/// Windows: download the zip, unpack it, then let a small script replace the files after
+/// Windows: download the zip, unpack it, then let a small batch script replace the files after
 /// this process has exited, and start the new version.
 class WindowsUpdateInstaller implements UpdateInstaller {
   WindowsUpdateInstaller({
@@ -208,7 +226,7 @@ class WindowsUpdateInstaller implements UpdateInstaller {
         _appDir = appDir ?? File(Platform.resolvedExecutable).parent.path,
         _exeName = exeName ?? Platform.resolvedExecutable.split(RegExp(r'[\\/]')).last,
         _work = workDir ?? Directory('${Directory.systemTemp.path}${Platform.pathSeparator}metronomex-update'),
-        _launch = launch ?? _launchPowerShell,
+        _launch = launch ?? _launchScript,
         _quit = quit ?? (() => exit(0));
   final Downloader _download;
   final String _appDir;
@@ -217,11 +235,8 @@ class WindowsUpdateInstaller implements UpdateInstaller {
   final Future<void> Function(String script) _launch;
   final void Function() _quit;
 
-  static Future<void> _launchPowerShell(String scriptPath) => Process.start(
-        'powershell.exe',
-        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath],
-        mode: ProcessStartMode.detached,
-      ).then((_) {});
+  static Future<void> _launchScript(String scriptPath) =>
+      Process.start('cmd.exe', ['/c', scriptPath], mode: ProcessStartMode.detached).then((_) {});
 
   @override
   Future<void> install(UpdateInfo info, void Function(double? fraction) onProgress) async {
@@ -246,13 +261,13 @@ class WindowsUpdateInstaller implements UpdateInstaller {
       throw const FormatException('The downloaded update does not contain the app.');
     }
     await zip.delete();
-    final script = File('${_work.path}${sep}apply.ps1');
+    final script = File('${_work.path}${sep}apply.bat');
     await script.writeAsString(buildWindowsUpdateScript(
-      pid: pid,
       appDir: _appDir,
       newDir: newDir.path,
       backupDir: '${_work.path}${sep}backup',
       exeName: _exeName,
+      logPath: '${_work.path}${sep}update.log',
     ));
     await _launch(script.path);
     _quit();

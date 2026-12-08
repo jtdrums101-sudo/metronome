@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- the in-app updater reads GitHub (debug builds get this from the debug manifest only) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Keep the click running with the screen off: a foreground "media playback" service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>

@@ -228,21 +228,26 @@ void main() {
   });
 
   group('Windows installer', () {
-    test('the script waits for the app, swaps the files, restores on failure and restarts', () {
+    test('the script waits for the app, swaps the files, restores on failure, restarts and logs', () {
       final s = buildWindowsUpdateScript(
-        pid: 4242,
-        appDir: r"C:\Apps\It's MetronomeX",
+        appDir: r'C:\Apps\MetronomeX 100%',
         newDir: r'C:\Temp\new',
         backupDir: r'C:\Temp\backup',
-        exeName: 'metronome_app.exe',
+        exeName: 'MetronomeX.exe',
+        logPath: r'C:\Temp\update.log',
       );
-      expect(s, contains('Wait-Process -Id 4242'));
-      expect(s, contains(r"$app = 'C:\Apps\It''s MetronomeX'")); // quotes doubled
-      expect(s.indexOf(r'robocopy $app $backup'), lessThan(s.indexOf(r'robocopy $new $app')));
-      expect(s, contains(r'if ($LASTEXITCODE -ge 8)'));
-      expect(s, contains(r'robocopy $backup $app'));
-      expect(s.trimRight().split('\n').last, contains("Start-Process"));
-      expect(s, contains("'metronome_app.exe'"));
+      expect(s, startsWith('@echo off'));
+      expect(s, contains(r'set "APP=C:\Apps\MetronomeX 100%%"')); // percent signs doubled
+      expect(s, contains(r'set "EXE=MetronomeX.exe"'));
+      expect(s, contains(r'>>"%APP%\%EXE%" (call;)')); // waits until the exe can be opened for writing
+      expect(s.indexOf(r'robocopy "%APP%" "%BACKUP%"'), lessThan(s.indexOf(r'robocopy "%NEW%" "%APP%"')));
+      expect(s, contains('if errorlevel 8'));
+      expect(s, contains(r'robocopy "%BACKUP%" "%APP%"'));
+      expect(s, contains(r'start "" /D "%APP%" "%APP%\%EXE%"'));
+      expect(s, contains('>> "%LOG%"'));
+      expect(s, isNot(contains(r'$quiet')));
+      expect(s, contains('\r\n')); // batch files want Windows line endings
+      expect(s.contains('powershell'), isFalse);
     });
 
     test('downloads, unpacks, checks the exe is there, writes the script, launches it and quits', () async {
@@ -270,15 +275,51 @@ void main() {
       );
       await inst.install(info(11), (_) {});
       expect(quit, isTrue);
-      expect(launched, endsWith('apply.ps1'));
+      expect(launched, endsWith('apply.bat'));
       final script = File(launched!).readAsStringSync();
-      expect(script, contains('Wait-Process -Id $pid'));
       expect(script, contains(app.path));
       expect(File('${work.path}/new/metronome_app.exe').readAsStringSync(), 'new');
       expect(File('${work.path}/new/data/readme.txt').existsSync(), isTrue);
       // the app itself is untouched until the script runs after exit
       expect(File('${app.path}/metronome_app.exe').readAsStringSync(), 'old');
     });
+
+    // Runs the real script with cmd.exe (only where that exists: CI's Windows machine).
+    test('REAL SCRIPT: swaps the files, restarts the app and writes a log', () async {
+      final root = await Directory.systemTemp.createTemp('upd-real');
+      addTearDown(() => root.delete(recursive: true));
+      final app = Directory('${root.path}\\My App')..createSync(); // a space in the path on purpose
+      final next = Directory('${root.path}\\new')..createSync();
+      File('${app.path}\\fake.cmd').writeAsStringSync('@echo off\r\necho old> "%~dp0marker.txt"\r\n');
+      File('${app.path}\\keep.txt').writeAsStringSync('stays');
+      File('${next.path}\\fake.cmd').writeAsStringSync('@echo off\r\necho new> "%~dp0marker.txt"\r\n');
+      Directory('${next.path}\\data').createSync();
+      File('${next.path}\\data\\app.so').writeAsStringSync('new data');
+      final log = '${root.path}\\update.log';
+      final bat = File('${root.path}\\apply.bat')
+        ..writeAsStringSync(buildWindowsUpdateScript(
+          appDir: app.path,
+          newDir: next.path,
+          backupDir: '${root.path}\\backup',
+          exeName: 'fake.cmd',
+          logPath: log,
+        ));
+      final r = await Process.run('cmd.exe', ['/c', bat.path]);
+      expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+      expect(File('$log').readAsStringSync(), contains('Starting the app'));
+      expect(File('${app.path}\\fake.cmd').readAsStringSync(), contains('echo new'));
+      expect(File('${app.path}\\data\\app.so').readAsStringSync(), 'new data');
+      expect(File('${app.path}\\keep.txt').readAsStringSync(), 'stays'); // other files untouched
+      expect(File('${root.path}\\backup\\fake.cmd').readAsStringSync(), contains('echo old'));
+      // the restarted "app" ran and left its marker
+      final marker = File('${app.path}\\marker.txt');
+      for (var i = 0; i < 100 && !marker.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(marker.existsSync(), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(marker.readAsStringSync().trim(), 'new');
+    }, skip: !Platform.isWindows ? 'needs cmd.exe (runs in CI on Windows)' : false);
 
     test('refuses a download without the app inside and never launches the script', () async {
       final root = await Directory.systemTemp.createTemp('upd-win2');
