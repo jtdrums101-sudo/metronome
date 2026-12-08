@@ -169,6 +169,9 @@ The app reads the newest release (the repository is public, so no login is neede
 The installed build number comes from `--dart-define=BUILD_NUMBER` in CI; a local build shows
 "development build" and treats every release as newer.
 
+If a Windows update does not apply, the swap script leaves its log in
+`%TEMP%\metronomex-update\update.log`.
+
 ## Known limits
 - Windows is built and tested by CI and by the owner. The Android APK is built by CI but
   not yet tried on a phone (no Android SDK or device here): check audio timing, screen-off
