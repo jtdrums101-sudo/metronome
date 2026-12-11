@@ -142,7 +142,10 @@ class _GrooveGridState extends State<GrooveGrid> {
         _ => 'off',
       }}',
       button: true,
-      child: GestureDetector(
+      child: SizedBox(
+       width: size,
+       height: size + 4,
+       child: GestureDetector(
         key: Key('cell-${d.name}-$step'),
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -160,6 +163,7 @@ class _GrooveGridState extends State<GrooveGrid> {
             ),
           ),
         ),
+       ),
       ),
     );
   }

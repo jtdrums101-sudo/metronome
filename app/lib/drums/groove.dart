@@ -132,6 +132,26 @@ class Groove {
         hits: hits ?? this.hits,
       );
 
+  /// The same pattern on a different grid, keeping every hit at the same moment in the beat:
+  /// going from sixteenths to eighths keeps the hits on the eighths. A hit that falls between
+  /// the new grid's steps (eighths to triplets, say) cannot be kept and is dropped.
+  Groove regrid(int newStepsPerBeat, int newSteps) {
+    final out = <Drum, List<int>>{};
+    for (final e in hits.entries) {
+      final row = List<int>.filled(newSteps, 0);
+      for (var i = 0; i < steps; i++) {
+        final v = e.value[i];
+        if (v == 0) continue;
+        final scaled = i * newStepsPerBeat;
+        if (scaled % stepsPerBeat != 0) continue;
+        final j = scaled ~/ stepsPerBeat;
+        if (j < newSteps) row[j] = v;
+      }
+      out[e.key] = row;
+    }
+    return copyWith(stepsPerBeat: newStepsPerBeat, steps: newSteps, hits: out);
+  }
+
   /// The engine's grid: [Drum.values.length] rows of [steps] cells, row after row.
   Uint8List toGrid() {
     final g = Uint8List(Drum.values.length * steps);

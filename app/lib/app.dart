@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'songs/song_library.dart';
 import 'drums/drum_kit.dart';
 import 'drums/groove_library.dart';
 import 'state/drums_controller.dart';
@@ -38,7 +37,6 @@ class MetronomeApp extends StatefulWidget {
     this.drumKit = DrumKit.none,
     this.grooves,
     this.jamRepository,
-    this.songLibrary,
     this.keeper = const NoopPlaybackKeeper(),
     this.songRepository,
     this.playlistRepository,
@@ -64,9 +62,6 @@ class MetronomeApp extends StatefulWidget {
 
   /// Where the Drums tab's own arrangement is kept (null = not saved).
   final JamRepository? jamRepository;
-
-  /// The play-along library (tests pass their own; the app loads it from its assets).
-  final Future<SongLibrary>? songLibrary;
   final PlaybackKeeper keeper;
 
   /// Where songs are stored; defaults to an in-memory store (tests).
@@ -170,7 +165,6 @@ class _MetronomeAppState extends State<MetronomeApp> {
             exporter: exporter,
             share: share,
             tuner: tuner,
-            songLibrary: widget.songLibrary,
             updates: widget.updates),
       );
 }

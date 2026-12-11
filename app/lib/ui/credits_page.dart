@@ -36,7 +36,7 @@ class CreditsPage extends StatelessWidget {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           return ListView(
             key: const Key('credits-list'),
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
             children: [
               for (final (title, text) in snap.data!) ...[
                 Text(title, style: t.textTheme.titleMedium),

@@ -224,6 +224,16 @@ void main() {
       expect(find.text('Half-time'), findsOneWidget);
     });
 
+    testWidgets('grid cells are real tappable squares, spread under their beat numbers', (tester) async {
+      await pump(tester, size: const Size(1100, 800));
+      await goToTab(tester, 'Drums');
+      final c0 = tester.getRect(find.byKey(const Key('cell-kick-0')));
+      final c4 = tester.getRect(find.byKey(const Key('cell-kick-4')));
+      expect(c0.width, greaterThanOrEqualTo(24));
+      expect(c0.height, greaterThanOrEqualTo(24));
+      expect(c4.left - c0.left, closeTo(c0.width * 4, 0.5), reason: 'beat 2 is four steps along');
+    });
+
     testWidgets('no overflow on a small phone, also with large text', (tester) async {
       await pump(tester, size: const Size(360, 640));
       tester.platformDispatcher.textScaleFactorTestValue = 2.0;

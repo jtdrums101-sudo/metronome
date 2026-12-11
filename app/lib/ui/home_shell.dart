@@ -13,7 +13,6 @@ import 'drums_page.dart';
 import 'metronome_page.dart';
 import 'playlists_page.dart';
 import 'share_actions.dart';
-import '../songs/song_library.dart';
 import 'songs_page.dart';
 import 'tuner_page.dart';
 import 'sounds_page.dart';
@@ -23,7 +22,6 @@ import '../update/updater.dart';
 /// metronome page only, so it can never be hit by accident elsewhere.
 class HomeShell extends StatefulWidget {
   const HomeShell({
-    this.songLibrary,
     super.key,
     required this.controller,
     required this.drums,
@@ -39,7 +37,6 @@ class HomeShell extends StatefulWidget {
 
   /// Checks GitHub for a newer build at launch and offers it (Android and Windows).
   final UpdateController? updates;
-  final Future<SongLibrary>? songLibrary;
 
   /// The guitar tuner (Android): adds a Tuner tab when present.
   final TunerController? tuner;
@@ -147,7 +144,6 @@ class _HomeShellState extends State<HomeShell> {
         metronome: widget.controller,
         exporter: widget.exporter,
         share: widget.share,
-        library: widget.songLibrary,
       ),
       DrumsPage(drums: widget.drums, metronome: widget.controller, songs: widget.songs),
       PlaylistsPage(

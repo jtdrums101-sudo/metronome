@@ -164,7 +164,7 @@ class _GrooveEditorPageState extends State<GrooveEditorPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + sheetBottomInset(context)),
         children: [
           SelectAllOnFocus(
             child: TextField(
@@ -214,7 +214,7 @@ class _GrooveEditorPageState extends State<GrooveEditorPage> {
                   key: Key('grid-spb-$spb'),
                   label: Text(label),
                   selected: _g.stepsPerBeat == spb,
-                  onSelected: (_) => _edit(_g.copyWith(stepsPerBeat: spb, steps: (_g.num * spb).clamp(1, maxGrooveSteps))),
+                  onSelected: (_) => _edit(_g.regrid(spb, (_g.num * spb).clamp(1, maxGrooveSteps))),
                 ),
             ],
           ),

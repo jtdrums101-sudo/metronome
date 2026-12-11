@@ -13,9 +13,7 @@ import 'enter_confirms.dart';
 import 'share_actions.dart';
 import 'settings_sheet.dart';
 import 'song_editor_page.dart';
-import 'library_page.dart';
 import 'song_text_page.dart';
-import '../songs/song_library.dart';
 import 'tap_along_page.dart';
 
 /// Songs: a list to create, play, duplicate and delete from. On a phone, tapping a
@@ -27,11 +25,8 @@ class SongsPage extends StatefulWidget {
     required this.metronome,
     required this.exporter,
     required this.share,
-    this.library,
   });
 
-  /// The play-along library; loaded from the app's assets when null (tests pass their own).
-  final Future<SongLibrary>? library;
   final ShareActions share;
   final SongExporter exporter;
   final SongsController songs;
@@ -104,13 +99,6 @@ class _SongsPageState extends State<SongsPage> {
               onTap: () => Navigator.pop(ctx, 'blank'),
             ),
             ListTile(
-              key: const Key('new-library'),
-              leading: const Icon(Icons.library_music_outlined),
-              title: const Text('From the library'),
-              subtitle: const Text('Metallica, Iron Maiden, Judas Priest and more, ready to play along'),
-              onTap: () => Navigator.pop(ctx, 'library'),
-            ),
-            ListTile(
               key: const Key('new-type'),
               leading: const Icon(Icons.keyboard_outlined),
               title: const Text('Type it'),
@@ -136,14 +124,6 @@ class _SongsPageState extends State<SongsPage> {
     switch (choice) {
       case 'blank':
         _open(context, songs.create(), wide: wide);
-      case 'library':
-        final pick = await Navigator.of(context)
-            .push<LibrarySong>(backdropRoute((_) => LibraryPage(library: widget.library)));
-        if (pick != null && context.mounted) {
-          final song = pick.toSong(songs.newId());
-          songs.importSong(song);
-          _open(context, song, wide: wide);
-        }
       case 'type':
         final song = await Navigator.of(context)
             .push<Song>(backdropRoute((_) => SongTextPage(songs: songs)));
