@@ -679,6 +679,258 @@ static void test_wav_export() {
   metro_destroy(e);
 }
 
+
+// ------------------------------------------------------------------ drums
+
+// A kit of the built-in sounds (ids 0..4), every strength the same sound: enough to test timing.
+static void giveKit(Config& c) {
+  for (int d = 0; d < METRO_DRUM_COUNT; ++d)
+    for (int l = 0; l < METRO_DRUM_LAYERS; ++l) c.drums.kit[d * METRO_DRUM_LAYERS + l] = d % 5;
+}
+
+static Pattern makePattern(int stepsPerBeat, int steps,
+                           std::vector<std::vector<int>> hits /* {drum, step, strength} */) {
+  Pattern p;
+  p.stepsPerBeat = stepsPerBeat;
+  p.steps = steps;
+  p.grid.assign(size_t(steps) * METRO_DRUM_COUNT, 0);
+  for (auto& h : hits) p.grid[size_t(h[0]) * steps + h[1]] = uint8_t(h[2]);
+  return p;
+}
+
+static Config drumConfig(std::vector<MetroSection> song) {
+  Config c = baseConfig(std::move(song));
+  giveKit(c);
+  c.drums.enabled = true;
+  // 0: rock beat in sixteenths   1: fill (snare on every step of the last beat)
+  c.drums.patterns.push_back(makePattern(4, 16, {{METRO_DRUM_KICK, 0, 3}, {METRO_DRUM_SNARE, 4, 2},
+                                                {METRO_DRUM_KICK, 8, 3}, {METRO_DRUM_SNARE, 12, 2},
+                                                {METRO_DRUM_HAT_CLOSED, 2, 1}}));
+  c.drums.patterns.push_back(makePattern(4, 16, {{METRO_DRUM_KICK, 0, 3}, {METRO_DRUM_TOM1, 12, 3},
+                                                {METRO_DRUM_TOM2, 13, 3}, {METRO_DRUM_TOM3, 14, 3},
+                                                {METRO_DRUM_TOM4, 15, 3}}));
+  c.drums.sections.push_back({0, -1});
+  return c;
+}
+
+static void test_drums_timing() {
+  std::printf("drums: hits land exactly on the click's beats\n");
+  Config c = drumConfig({sec(2, 120, 4, 4)});
+  Player p = makeLogged(c);
+  p.start();
+  runToEnd(p);
+  const auto& d = p.drumLog();
+  const double sixteenth = 60.0 / 120 * SR / 4;
+  // kick 0, snare 4, kick 8, snare 12, hat 2 => 5 hits per bar, 2 bars
+  CHECK(d.size() == 10, "hit count %zu", d.size());
+  int kicks = 0;
+  for (auto& e : d) {
+    if (e.drum == METRO_DRUM_KICK && e.bar == 1 && e.step == 8) {
+      CHECK(std::llabs(e.frame - std::llround((16 + 8) * sixteenth)) <= 1, "kick on 8 at %lld", (long long)e.frame);
+      ++kicks;
+    }
+    if (e.drum == METRO_DRUM_SNARE && e.bar == 0 && e.step == 4)
+      CHECK(std::llabs(e.frame - std::llround(4 * sixteenth)) <= 1, "snare on 4 at %lld", (long long)e.frame);
+    CHECK(!e.fill, "no fill expected");
+  }
+  CHECK(kicks == 1, "kicks on bar 2 step 8: %d", kicks);
+  // every kick on step 0 coincides with the click's first beat of that bar
+  for (auto& e : d) {
+    if (e.step != 0) continue;
+    bool match = false;
+    for (auto& ev : p.log())
+      if (ev.pos.bar == e.bar && ev.pos.beat == 0 && ev.pos.section == e.section && !ev.pos.countIn)
+        match = std::llabs(ev.frame - e.frame) <= 1 || match;
+    CHECK(match, "kick at %lld has a matching click beat", (long long)e.frame);
+  }
+}
+
+static void test_drums_fill_and_count_in() {
+  std::printf("drums: fill on the last bar, silent count-in, off when disabled\n");
+  Config c = drumConfig({sec(4, 100, 4, 4, 1, 1)});
+  c.drums.sections[0] = {0, 1};
+  Player p = makeLogged(c);
+  p.start();
+  runToEnd(p);
+  int fillHits = 0, normalAfterFill = 0, inCount = 0;
+  const int64_t countInEnd = std::llround(60.0 / 100 * SR * 4);
+  for (auto& e : p.drumLog()) {
+    if (e.frame < countInEnd - 2) ++inCount;
+    if (e.fill) { ++fillHits; CHECK(e.bar == 3, "fill only on the last bar (bar %d)", e.bar); }
+    if (!e.fill && e.bar == 3) ++normalAfterFill;
+  }
+  CHECK(inCount == 0, "%d drum hits during the count-in", inCount);
+  CHECK(fillHits == 5, "fill hits %d", fillHits);
+  CHECK(normalAfterFill == 0, "normal pattern on the fill bar: %d", normalAfterFill);
+
+  Config off = drumConfig({sec(2, 100, 4, 4)});
+  off.drums.enabled = false;
+  Player q = makeLogged(off);
+  q.start();
+  runToEnd(q);
+  CHECK(q.drumLog().empty(), "no drums when disabled");
+
+  Config none = drumConfig({sec(2, 100, 4, 4)});
+  none.drums.sections[0] = {-1, -1};
+  Player r = makeLogged(none);
+  r.start();
+  runToEnd(r);
+  CHECK(r.drumLog().empty(), "no drums in a section without a pattern");
+}
+
+static void test_drums_odd_meter_and_ramp() {
+  std::printf("drums: odd meters, tempo ramps and per-section patterns\n");
+  // 7/8 at 140 eighths/min with a 14-step pattern at 2 steps per beat: one hit on every step 0
+  Config c = drumConfig({sec(3, 140, 7, 8)});
+  c.drums.patterns.push_back(makePattern(2, 14, {{METRO_DRUM_KICK, 0, 3}, {METRO_DRUM_SNARE, 6, 2}, {METRO_DRUM_SNARE, 10, 2}}));
+  c.drums.sections[0] = {2, -1};
+  Player p = makeLogged(c);
+  p.start();
+  runToEnd(p);
+  int kick = 0, snare = 0;
+  const double eighth = 60.0 / 140 * SR;
+  for (auto& e : p.drumLog()) {
+    if (e.drum == METRO_DRUM_KICK) { ++kick; CHECK(std::llabs(e.frame - std::llround(e.bar * 7 * eighth)) <= 1, "7/8 kick"); }
+    if (e.drum == METRO_DRUM_SNARE) ++snare;
+  }
+  CHECK(kick == 3 && snare == 6, "7/8 kicks %d snares %d", kick, snare);
+
+  // a ramp: every beat's first step stays on the click's beat, whatever the tempo is doing
+  MetroSection r = sec(4, 80, 4, 4);
+  r.bpmEnd = 160;
+  Config rc = drumConfig({sanitize(r)});
+  rc.drums.patterns[0] = makePattern(1, 4, {{METRO_DRUM_KICK, 0, 3}, {METRO_DRUM_KICK, 1, 3}, {METRO_DRUM_KICK, 2, 3}, {METRO_DRUM_KICK, 3, 3}});
+  Player q = makeLogged(rc);
+  q.start();
+  runToEnd(q);
+  size_t matched = 0;
+  for (auto& e : q.drumLog())
+    for (auto& ev : q.log())
+      if (!ev.pos.countIn && ev.pos.bar == e.bar && ev.pos.beat == e.step && std::llabs(ev.frame - e.frame) <= 1) { ++matched; break; }
+  CHECK(q.drumLog().size() == 16 && matched == 16, "ramp: %zu hits, %zu on a click beat", q.drumLog().size(), matched);
+
+  // two sections, different patterns
+  Config two = drumConfig({sec(1, 120, 4, 4), sec(1, 120, 4, 4)});
+  two.drums.sections.push_back({1, -1});
+  Player t = makeLogged(two);
+  t.start();
+  runToEnd(t);
+  int s0 = 0, s1 = 0;
+  for (auto& e : t.drumLog()) (e.section == 0 ? s0 : s1)++;
+  CHECK(s0 == 5 && s1 == 5, "sections %d %d", s0, s1);
+  bool toms = false;
+  for (auto& e : t.drumLog()) if (e.section == 1 && e.drum == METRO_DRUM_TOM4) toms = true;
+  CHECK(toms, "section 1 plays its own pattern");
+}
+
+static void test_drums_choke_click_limiter() {
+  std::printf("drums: hat choke, click on/off, limiter, block invariance\n");
+  // a long open hat (2 s of steady tone) and a near-silent closed hat
+  auto longHat = std::make_shared<Sample>();
+  longHat->rate = SR;
+  for (int i = 0; i < SR * 2; ++i) longHat->data.push_back(0.5f * std::sin(i * 0.2f));
+  auto quiet = std::make_shared<Sample>();
+  quiet->rate = SR;
+  quiet->data.assign(64, 0.0f);
+  Config c = drumConfig({sec(2, 120, 4, 4)});
+  c.sounds.push_back(longHat);
+  c.sounds.push_back(quiet);
+  const int hatId = int(c.sounds.size()) - 2, quietId = hatId + 1;
+  for (int l = 0; l < METRO_DRUM_LAYERS; ++l) {
+    c.drums.kit[METRO_DRUM_HAT_OPEN * METRO_DRUM_LAYERS + l] = hatId;
+    c.drums.kit[METRO_DRUM_HAT_CLOSED * METRO_DRUM_LAYERS + l] = quietId;
+  }
+  c.drums.clickOn = false;
+  auto ring = [&](bool withClosedHat, double from, double to) {
+    Config k = c;
+    std::vector<std::vector<int>> h = {{METRO_DRUM_HAT_OPEN, 0, 2}};
+    if (withClosedHat) h.push_back({METRO_DRUM_HAT_CLOSED, 8, 2});  // two beats in: 1.0 s
+    k.drums.patterns[0] = makePattern(4, 16, h);
+    Player q(k, SR);
+    q.start();
+    auto v = renderAll(q, SR * 2, 512);
+    double e = 0;
+    for (int i = int(SR * from); i < int(SR * to); ++i) e += double(v[size_t(2 * i)]) * v[size_t(2 * i)];
+    return e;
+  };
+  // until the closed hat the open hat rings exactly as without it (the choke is not early) ...
+  CHECK(ring(true, 0.2, 0.95) == ring(false, 0.2, 0.95), "open hat rings until the closed hat");
+  // ... and from the closed hat on it is silent
+  const double ringing = ring(false, 1.05, 1.6), choked = ring(true, 1.05, 1.6);
+  CHECK(ringing > 1.0, "the open hat rings on (%f)", ringing);
+  CHECK(choked < ringing * 0.0001, "closed hat cuts it (%f vs %f)", choked, ringing);
+
+  // click off: only drums are audible on a beat without a drum hit
+  Config co = drumConfig({sec(1, 120, 4, 4)});
+  co.drums.clickOn = false;
+  co.drums.patterns[0] = makePattern(4, 16, {{METRO_DRUM_KICK, 0, 3}});
+  Player pc(co, SR);
+  pc.start();
+  auto cv = renderAll(pc, SR, 512);
+  double beat2 = 0;  // beat 2 starts at 0.5 s: no click, no drum there
+  for (int i = SR / 2; i < SR / 2 + 2000; ++i) beat2 += std::fabs(cv[size_t(2 * i)]);
+  CHECK(beat2 < 1e-6, "click muted (energy %f)", beat2);
+
+  // the limiter keeps a pile-up of loud hits within full scale
+  Config big = drumConfig({sec(1, 120, 4, 4)});
+  big.drums.gain = 2.0f;
+  std::vector<std::vector<int>> all;
+  for (int d = 0; d < METRO_DRUM_COUNT; ++d) all.push_back({d, 0, 3});
+  big.drums.patterns[0] = makePattern(4, 16, all);
+  Player pb(big, SR);
+  pb.start();
+  auto bv = renderAll(pb, SR, 512);
+  float peak = 0;
+  for (float v : bv) peak = std::max(peak, std::fabs(v));
+  CHECK(peak <= 1.0f, "limited peak %f", peak);
+
+  // identical output whatever the block size
+  Config inv = drumConfig({sec(3, 133, 4, 4, 2, 1)});
+  inv.drums.sections[0] = {0, 1};
+  Player p1(inv, SR), p2(inv, SR);
+  p1.start(); p2.start();
+  auto x = renderAll(p1, SR * 5, 64), y = renderAll(p2, SR * 5, 4096);
+  CHECK(x == y, "block-size invariance with drums");
+}
+
+static void test_drums_c_api() {
+  std::printf("drums: C API\n");
+  MetroEngine* e = metro_create(SR);
+  CHECK(e != nullptr, "engine");
+  std::vector<int32_t> kit;
+  float tick[200];
+  for (int i = 0; i < 200; ++i) tick[i] = (i % 2 ? 0.5f : -0.5f) * (1.0f - i / 200.0f);
+  for (int i = 0; i < METRO_DRUM_COUNT * METRO_DRUM_LAYERS; ++i)
+    kit.push_back(metro_load_sound(e, tick, 200, SR, "drum"));
+  CHECK(metro_set_drum_kit(e, kit.data(), int32_t(kit.size())) == 0, "kit");
+  CHECK(metro_set_drum_kit(e, nullptr, 3) == -1, "kit needs ids");
+  uint8_t grid[METRO_DRUM_COUNT * 16] = {0};
+  grid[METRO_DRUM_KICK * 16 + 0] = 3;
+  CHECK(metro_set_pattern(e, 0, 4, 16, grid) == 0, "pattern");
+  CHECK(metro_set_pattern(e, METRO_MAX_PATTERNS, 4, 16, grid) == -1, "pattern id range");
+  CHECK(metro_set_pattern(e, 0, 0, 16, grid) == -1, "steps per beat range");
+  CHECK(metro_set_pattern(e, 0, 4, 0, grid) == -1, "step count range");
+  CHECK(metro_set_pattern(e, 0, 4, 16, nullptr) == -1, "grid required");
+  MetroSection s{};
+  s.bars = 1; s.bpmStart = s.bpmEnd = 120; s.num = 4; s.den = 4; s.subdiv = 1;
+  CHECK(metro_set_song(e, &s, 1, 0) == 0, "song");
+  CHECK(metro_set_section_drums(e, 0, 0, -1) == 0, "section drums");
+  CHECK(metro_set_section_drums(e, -1, 0, -1) == -1, "section range");
+  CHECK(metro_set_drums(e, 1, 0, 1.0f) == 0, "drums on, click off");
+  int64_t frames = 0;
+  CHECK(metro_export(e, "out/test_drums.wav", METRO_FORMAT_WAV, 16, SR, 2, &frames) == 0, "export");
+  CHECK(frames >= SR * 2 - 10, "bar of 4/4 at 120 is 2 s (%lld)", (long long)frames);
+  metro_preview_drum(e, METRO_DRUM_KICK, 3);
+  metro_preview_drum(e, 99, 3);   // out of range: ignored
+  metro_preview_drum(e, 0, 0);    // strength 0: ignored
+  std::vector<float> out(2 * 256);
+  metro_render(e, out.data(), 256);
+  float pk = 0;
+  for (float v : out) pk = std::max(pk, std::fabs(v));
+  CHECK(pk > 0.05f, "preview is audible (%f)", pk);
+  metro_destroy(e);
+}
+
 static void demo() {
   std::printf("rendering demo song -> out/demo_song.wav\n");
   MetroEngine* e = metro_create(SR);
@@ -924,6 +1176,11 @@ int main() {
   test_flac();
   test_export_options();
   test_wav_export();
+  test_drums_timing();
+  test_drums_fill_and_count_in();
+  test_drums_odd_meter_and_ramp();
+  test_drums_choke_click_limiter();
+  test_drums_c_api();
   demo();
   std::printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

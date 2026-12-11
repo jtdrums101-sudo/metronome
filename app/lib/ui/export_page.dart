@@ -42,7 +42,8 @@ class _ExportPageState extends State<ExportPage> {
     super.initState();
     final m = widget.metronome;
     _options = m.exportPrefs.copyWith(
-      includeClick: !m.clickMuted,
+      includeClick: !m.clickMuted && widget.song.click,
+      includeDrums: widget.song.hasDrums && widget.song.drums,
       includeVoice: m.voiceEnabled && m.voiceAvailable,
       includeCues: m.cuesEnabled && m.cuesAvailable && _songHasCues,
     );
@@ -164,6 +165,7 @@ class _ExportPageState extends State<ExportPage> {
                 voiceAvailable: m.voiceAvailable,
                 cuesAvailable: m.cuesAvailable,
                 anySongHasCues: _songHasCues,
+                anySongHasDrums: widget.song.hasDrums,
                 cuesSubtitle: _songHasCues
                     ? '"chorus", "break", … before each section'
                     : 'No section in this song has a voice cue yet',

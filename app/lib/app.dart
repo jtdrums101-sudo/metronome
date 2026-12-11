@@ -2,6 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'songs/song_library.dart';
+import 'drums/drum_kit.dart';
+import 'drums/groove_library.dart';
+import 'state/drums_controller.dart';
 import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
 import 'export/export_destination.dart';
@@ -31,6 +35,10 @@ class MetronomeApp extends StatefulWidget {
     required this.library,
     this.voice = const VoiceLibrary([]),
     this.cues = const CueLibrary([]),
+    this.drumKit = DrumKit.none,
+    this.grooves,
+    this.jamRepository,
+    this.songLibrary,
     this.keeper = const NoopPlaybackKeeper(),
     this.songRepository,
     this.playlistRepository,
@@ -49,6 +57,16 @@ class MetronomeApp extends StatefulWidget {
   final SoundLibrary library;
   final VoiceLibrary voice;
   final CueLibrary cues;
+  final DrumKit drumKit;
+
+  /// The drum grooves (null = the built-in ones only, nothing saved).
+  final GrooveLibrary? grooves;
+
+  /// Where the Drums tab's own arrangement is kept (null = not saved).
+  final JamRepository? jamRepository;
+
+  /// The play-along library (tests pass their own; the app loads it from its assets).
+  final Future<SongLibrary>? songLibrary;
   final PlaybackKeeper keeper;
 
   /// Where songs are stored; defaults to an in-memory store (tests).
@@ -92,9 +110,14 @@ class _MetronomeAppState extends State<MetronomeApp> {
       MetronomeController(widget.engine, widget.library,
           voice: widget.voice,
           cues: widget.cues,
+          drumKit: widget.drumKit,
+          grooves: widget.grooves,
           keeper: widget.keeper,
           settings: widget.settingsRepository)
-        ..restore();
+        ..restore()
+        ..grooves.restore();
+  late final DrumsController drums =
+      DrumsController(controller, repository: widget.jamRepository)..restore();
   late final SongExporter exporter = SongExporter(
     controller: controller,
     destination: widget.exportDestination,
@@ -140,12 +163,14 @@ class _MetronomeAppState extends State<MetronomeApp> {
         themeMode: ThemeMode.dark, // dark by default; a toggle can come later
         home: HomeShell(
             controller: controller,
+            drums: drums,
             songs: songs,
             playlists: playlists,
             runner: runner,
             exporter: exporter,
             share: share,
             tuner: tuner,
+            songLibrary: widget.songLibrary,
             updates: widget.updates),
       );
 }

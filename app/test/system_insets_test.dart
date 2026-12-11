@@ -14,6 +14,7 @@ import 'package:metronome_app/tuner/mic_permission.dart';
 import 'package:metronome_app/tuner/pitch_source.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 const screen = Size(400, 800);
 const navBar = 60.0;
@@ -71,8 +72,7 @@ void main() {
 
   testWidgets('a full-screen list (playlist editor) ends above the navigation bar', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Playlists'));
-    await tester.pumpAndSettle();
+    await goToTab(tester, 'Playlists');
     await tester.tap(find.text('Gig'));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000));
@@ -85,7 +85,7 @@ void main() {
 
   testWidgets('the tuning list of the tuner scrolls clear of the navigation bar', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Tuner'));
+    await goToTab(tester, 'Tuner');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byKey(const Key('tuning-card')));

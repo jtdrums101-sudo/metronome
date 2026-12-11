@@ -1,0 +1,4 @@
+Drum sounds: MuldjordKit, recorded by Lars Muldjord (2010); the stereo version assembled by the
+FreePats project (https://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html).
+Licence: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Changes: three velocity layers chosen per drum, converted to mono 44.1 kHz, trimmed, faded, equalised and levelled.

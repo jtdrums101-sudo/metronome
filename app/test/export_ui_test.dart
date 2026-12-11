@@ -170,6 +170,30 @@ void main() {
     expect(smf.meta(0, 0x06).map((m) => m.text), ['Verse', 'Chorus']);
   });
 
+  testWidgets('Drums switch: off and unavailable without grooves', (tester) async {
+    await open(tester);
+    final sw = tester.widget<SwitchListTile>(find.byKey(const Key('inc-drums')));
+    expect(sw.onChanged, isNull);
+    expect(sw.value, isFalse);
+    expect(find.text('No drum grooves in this song yet'), findsOneWidget);
+  });
+
+  testWidgets('Drums switch: a song with grooves exports with the drums mixed in', (tester) async {
+    const withDrums = Song(id: 's1', name: 'Two parts', sections: [
+      SongSection(name: 'Verse', bars: 8, bpmStart: 100, groove: 'rock-basic'),
+    ]);
+    final r = await open(tester, song: withDrums);
+    final sw = tester.widget<SwitchListTile>(find.byKey(const Key('inc-drums')));
+    expect(sw.value, isTrue, reason: 'on by default when the song has drums');
+    await runExport(tester);
+    expect(r.dest.saved, isNotEmpty);
+    // (the engine side of the drums flag is covered in drums_test.dart)
+    await tester.ensureVisible(find.byKey(const Key('inc-drums')));
+    await tester.tap(find.byKey(const Key('inc-drums')));
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('inc-drums'))).value, isFalse);
+  });
+
   testWidgets('include switches: click off alone disables Export, cues-only is allowed', (tester) async {
     final r = await open(tester);
     await tester.tap(find.byKey(const Key('inc-click')));

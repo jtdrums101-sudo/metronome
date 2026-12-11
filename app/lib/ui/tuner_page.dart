@@ -276,8 +276,8 @@ class _Readout extends StatelessWidget {
       line1 = c.lockedString != null ? 'Play the ${noteName(c.tuning.notes[c.lockedString!])} string' : 'Play a string';
       line2 = target != null ? '' : 'The nearest string is picked automatically';
     } else {
-      line1 = '${heard.toStringAsFixed(2)} Hz';
-      line2 = 'target ${c.targetFrequency(target!).toStringAsFixed(2)} Hz';
+      line1 = '${heard.toStringAsFixed(1)} Hz';
+      line2 = 'target ${c.targetFrequency(target!).toStringAsFixed(1)} Hz';
     }
     return Semantics(
       liveRegion: true,
@@ -323,7 +323,8 @@ class _Gauge extends StatelessWidget {
         height: 96,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: cents == null ? 0 : cents.clamp(-range, range)),
-          duration: const Duration(milliseconds: 90),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
           builder: (context, pos, _) => TweenAnimationBuilder<double>(
             tween: Tween(end: range),
             duration: const Duration(milliseconds: 180),
@@ -444,8 +445,10 @@ class _Advice extends StatelessWidget {
       main = '— ¢';
       hint = '';
     } else {
-      final sign = cents > 0.05 ? '+' : (cents < -0.05 ? '−' : '');
-      main = '$sign${cents.abs().toStringAsFixed(1)} ¢';
+      // whole cents: the decimals flicker on every reading and mean nothing to the ear
+      final whole = cents.round();
+      final sign = whole > 0 ? '+' : (whole < 0 ? '−' : '');
+      main = '$sign${whole.abs()} ¢';
       if (controller.held) {
         hint = 'Held: pluck again';
       } else if (controller.inTune) {

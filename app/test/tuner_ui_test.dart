@@ -10,6 +10,7 @@ import 'package:metronome_app/tuner/tuner_settings.dart';
 import 'package:metronome_app/tuner/tunings.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 double pw2(double x) => math.pow(2, x).toDouble();
 
@@ -62,7 +63,7 @@ Future<Rig> pump(
   await tester.pumpAndSettle();
   final rig = Rig(tester, source, perm, engine, settings);
   if (openTuner && enable) {
-    await tester.tap(find.text('Tuner'));
+    await goToTab(tester, 'Tuner');
     await tester.pump();
     await rig.listen(16);
   }
@@ -75,7 +76,11 @@ void main() {
   testWidgets('there is no Tuner tab unless it is enabled (Windows)', (tester) async {
     final r = await pump(tester, enable: false);
     expect(find.text('Tuner'), findsNothing);
-    expect(find.text('Settings'), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('more-tuner')), findsNothing);
+    expect(find.byKey(const Key('more-settings')), findsOneWidget);
+    expect(find.byKey(const Key('more-playlists')), findsOneWidget);
     await r.finish();
   });
 
@@ -83,7 +88,7 @@ void main() {
     final r = await pump(tester, openTuner: false);
     expect(r.perm.requests, 0, reason: 'not before the tab is opened');
     expect(r.source.running, isFalse);
-    await tester.tap(find.text('Tuner'));
+    await goToTab(tester, 'Tuner');
     await tester.pump();
     await r.listen(16);
     expect(r.perm.requests, 1);
@@ -92,7 +97,7 @@ void main() {
     await tester.tap(find.text('Songs'));
     await tester.pump();
     expect(r.source.running, isFalse, reason: 'the microphone is off outside the tuner');
-    await tester.tap(find.text('Tuner'));
+    await goToTab(tester, 'Tuner');
     await tester.pump();
     await r.listen(16);
     expect(r.source.running, isTrue);
@@ -104,7 +109,7 @@ void main() {
     await tester.tap(find.byKey(const Key('play-button')));
     await tester.pump();
     expect(r.engine.running, isTrue);
-    await tester.tap(find.text('Tuner'));
+    await goToTab(tester, 'Tuner');
     await tester.pump();
     expect(r.engine.running, isFalse, reason: 'its clicks would be heard as the note');
     await r.finish();
@@ -115,9 +120,9 @@ void main() {
     r.source.hear(frequencyOfMidi(40) * pw2(7 / 1200)); // E2, 7 cents sharp
     await r.listen();
     expect(text(tester, 'tuner-note'), 'E2');
-    expect(text(tester, 'tuner-hz'), '82.74 Hz');
-    expect(text(tester, 'tuner-target'), 'target 82.41 Hz');
-    expect(text(tester, 'tuner-cents'), '+7.0 ¢');
+    expect(text(tester, 'tuner-hz'), '82.7 Hz');
+    expect(text(tester, 'tuner-target'), 'target 82.4 Hz');
+    expect(text(tester, 'tuner-cents'), '+7 ¢');
     expect(text(tester, 'tuner-hint'), 'Too high: loosen the string');
     expect(find.byKey(const Key('tuner-gauge')), findsOneWidget);
     await r.finish();
@@ -128,11 +133,11 @@ void main() {
     r.source.hear(frequencyOfMidi(45) * pw2(-12.5 / 1200));
     await r.listen();
     expect(text(tester, 'tuner-note'), 'A2');
-    expect(text(tester, 'tuner-cents'), '−12.5 ¢');
+    expect(text(tester, 'tuner-cents'), '−12 ¢');
     expect(text(tester, 'tuner-hint'), 'Too low: tighten the string');
     r.source.hear(frequencyOfMidi(45));
     await r.listen(30); // the display eases to the new pitch over a few readings
-    expect(text(tester, 'tuner-cents'), '0.0 ¢');
+    expect(text(tester, 'tuner-cents'), '0 ¢');
     expect(text(tester, 'tuner-hint'), 'In tune');
     await r.finish();
   });
@@ -144,7 +149,7 @@ void main() {
     expect(text(tester, 'tuner-hint'), 'Too high: loosen the string');
     r.source.silence();
     await r.listen(14); // about half a second of nothing
-    expect(text(tester, 'tuner-cents'), '+5.0 ¢', reason: 'the number stays so it can be read');
+    expect(text(tester, 'tuner-cents'), '+5 ¢', reason: 'the number stays so it can be read');
     expect(text(tester, 'tuner-hint'), 'Held: pluck again');
     r.source.hear(frequencyOfMidi(45) * pw2(5 / 1200)); // plucked again
     await r.listen(12);
@@ -171,7 +176,7 @@ void main() {
     r.source.hear(frequencyOfMidi(36)); // C2, exactly
     await r.listen();
     expect(text(tester, 'tuner-note'), 'C2');
-    expect(text(tester, 'tuner-cents'), '0.0 ¢');
+    expect(text(tester, 'tuner-cents'), '0 ¢');
     expect(r.settings.settings.tuningId, 'drop-c');
     await r.finish();
   });
@@ -192,7 +197,7 @@ void main() {
     r.source.hear(frequencyOfMidi(45)); // A2, but D3 is locked
     await r.listen();
     expect(text(tester, 'tuner-note'), 'D3');
-    expect(text(tester, 'tuner-cents'), '−500.0 ¢');
+    expect(text(tester, 'tuner-cents'), '−500 ¢');
     await tester.tap(find.byKey(const Key('string-2')));
     await tester.pump();
     await r.listen();
@@ -253,7 +258,7 @@ void main() {
         microphone: FakeMicrophonePermission(),
         enableTuner: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tuner'));
+    await goToTab(tester, 'Tuner');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('No microphone'), findsOneWidget);
@@ -268,7 +273,7 @@ void main() {
     expect(tester.widget<CustomPaint>(find.byKey(const Key('tuner-gauge'))).painter, isNotNull);
     r.source.hear(frequencyOfMidi(45) * pw2(2 / 1200));
     await r.listen(30);
-    expect(text(tester, 'tuner-cents'), '+2.0 ¢');
+    expect(text(tester, 'tuner-cents'), '+2 ¢');
     await r.finish();
   });
 

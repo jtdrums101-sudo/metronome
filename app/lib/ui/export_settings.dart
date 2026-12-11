@@ -13,6 +13,7 @@ class ExportSettings extends StatelessWidget {
     required this.voiceAvailable,
     required this.cuesAvailable,
     required this.anySongHasCues,
+    this.anySongHasDrums = false,
     required this.cuesSubtitle,
   });
 
@@ -25,6 +26,9 @@ class ExportSettings extends StatelessWidget {
 
   /// Whether any song being exported has a voice cue (else the announcements switch is off).
   final bool anySongHasCues;
+
+  /// Whether any song being exported has drum grooves (else the drums switch is off).
+  final bool anySongHasDrums;
   final String cuesSubtitle;
 
   /// WAV / FLAC / MIDI: the file family. The bit depth is chosen separately.
@@ -125,6 +129,16 @@ class ExportSettings extends StatelessWidget {
             title: const Text('Click'),
             value: o.includeClick,
             onChanged: (v) => onChanged(o.copyWith(includeClick: v)),
+          ),
+          SwitchListTile(
+            key: const Key('inc-drums'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Drums'),
+            subtitle: Text(anySongHasDrums
+                ? 'The drum grooves, mixed in with the click'
+                : 'No drum grooves in this song yet'),
+            value: o.includeDrums && anySongHasDrums,
+            onChanged: anySongHasDrums ? (v) => onChanged(o.copyWith(includeDrums: v)) : null,
           ),
           if (voiceAvailable)
             SwitchListTile(

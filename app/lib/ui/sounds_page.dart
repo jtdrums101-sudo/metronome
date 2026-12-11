@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import 'breakpoints.dart';
 import '../update/updater.dart';
 import 'settings_sheet.dart';
+import 'credits_page.dart';
 import 'update_tile.dart';
 import 'voice_settings.dart';
 
@@ -99,12 +100,23 @@ class _SoundsPageState extends State<SoundsPage> {
                 ),
                 const SizedBox(height: 10),
               ],
-              if (widget.updates != null) ...[
-                const SizedBox(height: 14),
-                Text('App', style: t.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 8),
-                UpdateTile(controller: widget.updates!),
-              ],
+              const SizedBox(height: 14),
+              Text('App', style: t.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              if (widget.updates != null) UpdateTile(controller: widget.updates!),
+              Card(
+                child: ListTile(
+                  key: const Key('credits-tile'),
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text('Licences and credits'),
+                  subtitle: const Text('Where the drum kit and the sounds come from'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => const CreditsPage()),
+                  ),
+                ),
+              ),
             ];
         if (!wide) {
           return centeredColumn(

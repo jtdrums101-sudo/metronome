@@ -1,0 +1,1319 @@
+{
+ "version": 1,
+ "songs": [
+  {
+   "id": "lib-metallica-enter-sandman",
+   "artist": "Metallica",
+   "title": "Enter Sandman",
+   "bpm": 123,
+   "length": "5:32",
+   "tempoNote": "All three tempo sites agree on 123.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "half-time"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Pre-chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Pre-chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-metallica-seek--destroy",
+   "artist": "Metallica",
+   "title": "Seek & Destroy",
+   "bpm": 140,
+   "length": "4:15",
+   "tempoNote": "Sites say 140 to 141.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "skank"
+    },
+    {
+     "name": "Verse",
+     "bars": 28,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "skank",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 28,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "skank",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 28,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "skank",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-metallica-whiplash",
+   "artist": "Metallica",
+   "title": "Whiplash",
+   "bpm": 160,
+   "length": "4:09",
+   "tempoNote": "Sites say 158 to 161.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 16,
+     "groove": "skank"
+    },
+    {
+     "name": "Verse",
+     "bars": 32,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "skank",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 32,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "skank",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 32,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "skank",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 16,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-metallica-sad-but-true",
+   "artist": "Metallica",
+   "title": "Sad But True",
+   "bpm": 88,
+   "length": "5:24",
+   "tempoNote": "Sites say 86 to 89.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "half-time"
+    },
+    {
+     "name": "Verse",
+     "bars": 20,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 20,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 20,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-metallica-for-whom-the-bell-tolls",
+   "artist": "Metallica",
+   "title": "For Whom the Bell Tolls",
+   "bpm": 115,
+   "length": "5:09",
+   "tempoNote": "Sites say 112 to 118.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "half-time"
+    },
+    {
+     "name": "Verse",
+     "bars": 28,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 28,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 28,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-metallica-battery",
+   "artist": "Metallica",
+   "title": "Battery",
+   "bpm": 196,
+   "length": "5:12",
+   "tempoNote": "Main riff tempo; the acoustic intro is not included.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 24,
+     "groove": "gallop"
+    },
+    {
+     "name": "Verse",
+     "bars": 48,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 24,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 48,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 24,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 48,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 24,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 24,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-metallica-master-of-puppets",
+   "artist": "Metallica",
+   "title": "Master of Puppets",
+   "bpm": 212,
+   "length": "8:36",
+   "tempoNote": "Main riff tempo (212); the clean middle section is slower and is not modelled.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 52,
+     "groove": "gallop"
+    },
+    {
+     "name": "Verse",
+     "bars": 52,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 24,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 52,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 24,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 76,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 52,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 24,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 52,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 52,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-the-trooper",
+   "artist": "Iron Maiden",
+   "title": "The Trooper",
+   "bpm": 162,
+   "length": "4:11",
+   "tempoNote": "One listing says 162; the 87 on another is half of it.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 16,
+     "groove": "gallop"
+    },
+    {
+     "name": "Verse",
+     "bars": 32,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 32,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 32,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-run-to-the-hills",
+   "artist": "Iron Maiden",
+   "title": "Run to the Hills",
+   "bpm": 172,
+   "length": "3:53",
+   "tempoNote": "Sites say 172 to 174.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 16,
+     "groove": "gallop"
+    },
+    {
+     "name": "Verse",
+     "bars": 32,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 32,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-aces-high",
+   "artist": "Iron Maiden",
+   "title": "Aces High",
+   "bpm": 130,
+   "length": "4:29",
+   "tempoNote": "Sites say 129 to 134.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "gallop"
+    },
+    {
+     "name": "Verse",
+     "bars": 28,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 28,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 28,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-the-number-of-the-beast",
+   "artist": "Iron Maiden",
+   "title": "The Number of the Beast",
+   "bpm": 100,
+   "length": "4:50",
+   "tempoNote": "Sites say 100; one lists 196, which is double.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "half-time"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-wasted-years",
+   "artist": "Iron Maiden",
+   "title": "Wasted Years",
+   "bpm": 154,
+   "length": "5:07",
+   "tempoNote": "All sites say 154.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 16,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 36,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-fear-of-the-dark",
+   "artist": "Iron Maiden",
+   "title": "Fear of the Dark",
+   "bpm": 110,
+   "length": "7:18",
+   "tempoNote": "Sites say 109 to 110; 218 is double. The first part is slow, later parts speed up.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 24,
+     "groove": "half-time"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 32,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 24,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-iron-maiden-2-minutes-to-midnight",
+   "artist": "Iron Maiden",
+   "title": "2 Minutes to Midnight",
+   "bpm": 96,
+   "length": "6:01",
+   "tempoNote": "Sites say 94 to 95; one says 192, which is double.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 16,
+     "groove": "gallop"
+    },
+    {
+     "name": "Verse",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 24,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 16,
+     "groove": "gallop",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-breaking-the-law",
+   "artist": "Judas Priest",
+   "title": "Breaking the Law",
+   "bpm": 164,
+   "length": "2:35",
+   "tempoNote": "Most sites say 164 to 167; 82 is half.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 20,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 20,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 12,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-painkiller",
+   "artist": "Judas Priest",
+   "title": "Painkiller",
+   "bpm": 207,
+   "length": "6:06",
+   "tempoNote": "One site says 207.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 36,
+     "groove": "double-kick"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 52,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 36,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 36,
+     "groove": "double-kick",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-living-after-midnight",
+   "artist": "Judas Priest",
+   "title": "Living After Midnight",
+   "bpm": 136,
+   "length": "3:30",
+   "tempoNote": "Sites say 135 to 136.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 12,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-you-ve-got-another-thing-comin",
+   "artist": "Judas Priest",
+   "title": "You've Got Another Thing Comin'",
+   "bpm": 148,
+   "length": "5:09",
+   "tempoNote": "One site says 148.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 16,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 36,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 36,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 16,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-hell-bent-for-leather",
+   "artist": "Judas Priest",
+   "title": "Hell Bent for Leather",
+   "bpm": 192,
+   "length": "2:39",
+   "tempoNote": "Sites say 192; 96 is half.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 12,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 24,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 12,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 12,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-electric-eye",
+   "artist": "Judas Priest",
+   "title": "Electric Eye",
+   "bpm": 97,
+   "length": "3:38",
+   "tempoNote": "Sites say 97; 192 is double.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 8,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 16,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 16,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 8,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 8,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-turbo-lover",
+   "artist": "Judas Priest",
+   "title": "Turbo Lover",
+   "bpm": 152,
+   "length": "5:33",
+   "tempoNote": "Sites say 151 to 152.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 20,
+     "groove": "rock-basic"
+    },
+    {
+     "name": "Verse",
+     "bars": 40,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 20,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 40,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 20,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 40,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 20,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 20,
+     "groove": "rock-driving",
+     "fill": "fill-snare"
+    }
+   ]
+  },
+  {
+   "id": "lib-judas-priest-metal-gods",
+   "artist": "Judas Priest",
+   "title": "Metal Gods",
+   "bpm": 101,
+   "length": "3:58",
+   "tempoNote": "Sites say 99 to 101.",
+   "sections": [
+    {
+     "name": "Intro",
+     "bars": 8,
+     "groove": "half-time"
+    },
+    {
+     "name": "Verse",
+     "bars": 20,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Verse",
+     "bars": 20,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Solo",
+     "bars": 20,
+     "groove": "rock-basic",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Chorus",
+     "bars": 8,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    },
+    {
+     "name": "Outro",
+     "bars": 8,
+     "groove": "half-time",
+     "fill": "fill-snare"
+    }
+   ]
+  }
+ ]
+}

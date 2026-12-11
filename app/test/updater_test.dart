@@ -12,6 +12,7 @@ import 'package:metronome_app/ui/update_tile.dart';
 import 'package:metronome_app/update/updater.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 String release(String tag, {List<String> assets = const ['metronomex.apk', 'metronomex-windows.zip'], String body = ''}) =>
     jsonEncode({
@@ -444,14 +445,12 @@ void main() {
 
     testWidgets('the Sounds tab has the Updates row only when an updater exists', (tester) async {
       await launch(tester, null);
-      await tester.tap(find.descendant(of: find.byKey(const Key('nav-bar')), matching: find.text('Settings')));
-      await tester.pumpAndSettle();
+      await goToTab(tester, 'Settings');
       expect(find.byKey(const Key('update-tile')), findsNothing);
 
       final u = UpdateController(source: FakeSource(null), installer: FakeInstaller(), currentBuild: 3);
       await launch(tester, u);
-      await tester.tap(find.descendant(of: find.byKey(const Key('nav-bar')), matching: find.text('Settings')));
-      await tester.pumpAndSettle();
+      await goToTab(tester, 'Settings');
       await tester.scrollUntilVisible(find.byKey(const Key('update-tile')), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Installed: build 3'), findsOneWidget);
       await tester.tap(find.byKey(const Key('update-check')));

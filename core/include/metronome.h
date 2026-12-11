@@ -33,6 +33,29 @@ enum {
 #define METRO_VOICE_WORDS 16 /* spoken counts "one".."sixteen" */
 #define METRO_CUE_WORDS 13   /* spoken section names (intro, verse, ...) */
 
+/* Drum machine. The kit has METRO_DRUM_COUNT drums, each with 3 hit strengths (soft, normal,
+ * loud), loaded as ordinary sounds and mapped with metro_set_drum_kit. */
+enum {
+  METRO_DRUM_KICK = 0,
+  METRO_DRUM_SNARE = 1,
+  METRO_DRUM_SNARE_ALT = 2,
+  METRO_DRUM_HAT_CLOSED = 3,  /* closing the hat cuts a ringing open hat */
+  METRO_DRUM_HAT_OPEN = 4,
+  METRO_DRUM_TOM1 = 5,
+  METRO_DRUM_TOM2 = 6,
+  METRO_DRUM_TOM3 = 7,
+  METRO_DRUM_TOM4 = 8,
+  METRO_DRUM_CRASH_L = 9,
+  METRO_DRUM_CRASH_R = 10,
+  METRO_DRUM_RIDE = 11,
+  METRO_DRUM_RIDE_BELL = 12,
+  METRO_DRUM_CHINA = 13,
+  METRO_DRUM_COUNT = 14
+};
+#define METRO_DRUM_LAYERS 3
+#define METRO_MAX_PATTERNS 512
+#define METRO_MAX_PATTERN_STEPS 128
+
 /* One section of a song. bpm is per denominator-note (6/8 @120 = 120 eighths/min). */
 typedef struct {
   int32_t bars;         /* 0 = repeat forever (last section only) */
@@ -102,6 +125,26 @@ METRO_API void metro_preview_voice(MetroEngine* e, int32_t wordIndex);
 
 /* Play one hit of a role's sound right now (for sound-settings previews). */
 METRO_API void metro_preview(MetroEngine* e, int32_t role);
+
+/* ---- Drums ---- */
+/* soundIds[drum * METRO_DRUM_LAYERS + layer] is the loaded sound for that drum and strength
+ * (-1 = none); count = number of entries (<= METRO_DRUM_COUNT * METRO_DRUM_LAYERS). */
+METRO_API int32_t metro_set_drum_kit(MetroEngine* e, const int32_t* soundIds, int32_t count);
+/* enabled: play drums in the song's sections. clickOn: 0 mutes the click (the count-in and the
+ * spoken counts are not affected). gain 0..2. */
+METRO_API int32_t metro_set_drums(MetroEngine* e, int32_t enabled, int32_t clickOn, float gain);
+/* A pattern is a grid of METRO_DRUM_COUNT rows x `steps` columns, row-major (grid[drum*steps+step]),
+ * each cell 0 = off, 1 = soft, 2 = normal, 3 = loud. stepsPerBeat (1..12) says how many steps make
+ * one beat of the song, so 16 steps at 4 per beat is one bar of 4/4 in sixteenths. A pattern
+ * longer than the bar is cut at the bar end; a shorter one repeats. id 0..METRO_MAX_PATTERNS-1. */
+METRO_API int32_t metro_set_pattern(MetroEngine* e, int32_t id, int32_t stepsPerBeat, int32_t steps,
+                                    const uint8_t* grid);
+/* Which pattern a section plays (-1 = no drums) and which one replaces it on the section's last
+ * bar (-1 = none; not used in an endless section). Sections are as set by metro_set_song. */
+METRO_API int32_t metro_set_section_drums(MetroEngine* e, int32_t section, int32_t pattern,
+                                          int32_t fillPattern);
+/* Play one drum hit now (strength 1..3), for previews. */
+METRO_API void metro_preview_drum(MetroEngine* e, int32_t drum, int32_t strength);
 
 METRO_API void metro_start(MetroEngine* e);
 /* Start at a section (0-based), always with at least one bar of count-in. */

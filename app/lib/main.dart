@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'drums/drum_kit.dart';
+import 'drums/groove_library.dart';
+import 'state/drums_controller.dart';
 import 'engine/ffi_engine.dart';
 import 'engine/metro_engine.dart';
 import 'engine/sound_library.dart';
@@ -22,6 +25,7 @@ Future<void> main() async {
   SoundLibrary? library;
   var voice = const VoiceLibrary([]);
   var cues = const CueLibrary([]);
+  var drumKit = DrumKit.none;
   PitchSource? pitch;
   String? error;
   try {
@@ -44,6 +48,11 @@ Future<void> main() async {
     } catch (e) {
       debugPrint('Cue library failed to load: $e');
     }
+    try {
+      drumKit = await DrumKit.load(engine);
+    } catch (e) {
+      debugPrint('Drum kit failed to load: $e'); // the click works without it
+    }
     if (Platform.isAndroid) {
       try {
         pitch = FfiPitchSource(); // the guitar tuner (Android); opens the microphone only when used
@@ -60,6 +69,9 @@ Future<void> main() async {
           library: library,
           voice: voice,
           cues: cues,
+          drumKit: drumKit,
+          grooves: GrooveLibrary(repository: FileGrooveRepository()),
+          jamRepository: FileJamRepository(),
           keeper: Platform.isAndroid ? AndroidPlaybackKeeper() : const NoopPlaybackKeeper(),
           songRepository: FileSongRepository(),
           playlistRepository: FilePlaylistRepository(),

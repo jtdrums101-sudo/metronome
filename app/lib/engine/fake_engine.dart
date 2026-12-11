@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../drums/drum.dart';
 import 'metro_engine.dart';
 import 'models.dart';
 
@@ -76,6 +77,35 @@ class FakeEngine implements MetroEngine {
 
   @override
   void previewVoice(int wordIndex) => voicePreviews.add(wordIndex);
+
+  List<int> drumKit = const [];
+  bool drumsEnabled = false;
+  bool drumsClickOn = true;
+  double drumsGain = 1;
+  final Map<int, ({int stepsPerBeat, int steps, Uint8List grid})> patterns = {};
+  final Map<int, ({int pattern, int fill})> sectionDrums = {};
+  final List<({Drum drum, int strength})> drumPreviews = [];
+
+  @override
+  void setDrumKit(List<int> soundIds) => drumKit = soundIds;
+
+  @override
+  void setDrums({required bool enabled, required bool clickOn, double gain = 1}) {
+    drumsEnabled = enabled;
+    drumsClickOn = clickOn;
+    drumsGain = gain;
+  }
+
+  @override
+  void setPattern(int id, int stepsPerBeat, int steps, Uint8List grid) =>
+      patterns[id] = (stepsPerBeat: stepsPerBeat, steps: steps, grid: grid);
+
+  @override
+  void setSectionDrums(int section, int pattern, int fillPattern) =>
+      sectionDrums[section] = (pattern: pattern, fill: fillPattern);
+
+  @override
+  void previewDrum(Drum drum, int strength) => drumPreviews.add((drum: drum, strength: strength));
 
   @override
   void setRole(SoundRole role, RoleSettings settings) => roles[role] = settings;

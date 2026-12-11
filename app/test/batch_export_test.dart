@@ -18,6 +18,7 @@ import 'package:metronome_app/songs/song_repository.dart';
 import 'package:metronome_app/state/metronome_controller.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 Song song(String id, String name, {int bars = 4, CueWord? cue}) =>
     Song(id: id, name: name, sections: [SongSection(name: 'A', bars: bars, bpmStart: 120, cue: cue)]);
@@ -281,8 +282,7 @@ void main() {
         exportTempDir: () async => tmp,
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(tab));
-      await tester.pumpAndSettle();
+      await goToTab(tester, tab);
       await tester.tap(find.byKey(const Key('transfer-menu')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Export songs as audio…'));

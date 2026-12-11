@@ -171,6 +171,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
               listenable: widget.songs,
               read: () => _readSection(_keys.indexOf(key)),
               write: (s) => _updateSection(_keys.indexOf(key), s),
+          metronome: widget.metronome,
             ),
           ],
         );
@@ -284,6 +285,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
             listenable: widget.songs,
             read: () => _readSection(_keys.indexOf(key)),
             write: (s) => _updateSection(_keys.indexOf(key), s),
+          metronome: widget.metronome,
           ),
         ],
       ),
@@ -344,6 +346,8 @@ class _SongEditorPageState extends State<SongEditorPage> {
                     nameController: _name,
                     onName: (v) => widget.songs.update(song.copyWith(name: v)),
                     onLoop: (v) => widget.songs.update(song.copyWith(loop: v)),
+                    onDrums: (v) => widget.songs.update(song.copyWith(drums: v, click: v ? song.click : true)),
+                    onClick: (v) => widget.songs.update(song.copyWith(click: v, drums: v ? song.drums : true)),
                   ),
                 ),
                 footer: Padding(
@@ -390,6 +394,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
                                   listenable: widget.songs,
                                   read: () => _readSection(i),
                                   write: (s) => _updateSection(i, s),
+                                  metronome: widget.metronome,
                                 ),
                               ],
                             )
@@ -487,8 +492,12 @@ class _Header extends StatelessWidget {
     required this.nameController,
     required this.onName,
     required this.onLoop,
+    required this.onDrums,
+    required this.onClick,
   });
 
+  final ValueChanged<bool> onDrums;
+  final ValueChanged<bool> onClick;
   final Song song;
   final int activeSection;
   final List<Widget> actions;
@@ -532,6 +541,24 @@ class _Header extends StatelessWidget {
           value: song.loop,
           onChanged: onLoop,
         ),
+        if (song.hasDrums) ...[
+          SwitchListTile(
+            key: const Key('song-drums'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Play the drums'),
+            subtitle: const Text('The grooves you gave the sections'),
+            value: song.drums,
+            onChanged: onDrums,
+          ),
+          SwitchListTile(
+            key: const Key('song-click'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Play the click'),
+            subtitle: const Text('Turn it off to practise with the drums alone'),
+            value: song.click,
+            onChanged: onClick,
+          ),
+        ],
       ],
     );
   }
@@ -547,6 +574,7 @@ String _sectionSummary(SongSection s) {
 String _sectionExtras(SongSection s) => [
       if (s.countInBars > 0) 'Count-in ${s.countInBars}',
       if (s.subdiv > 1) '${s.subdiv} per beat',
+      if (s.groove != null) 'Drums',
       if (s.cue != null) 'Says ${s.cue!.label}',
     ].join(' · ');
 

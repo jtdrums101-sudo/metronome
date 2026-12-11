@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../drums/drum.dart';
 import 'metro_engine.dart';
 import 'models.dart';
 
@@ -154,6 +155,31 @@ class FfiEngine implements MetroEngine {
         Void Function(Pointer<Void>, Int32),
         void Function(Pointer<Void>, int)
       >('metro_preview_voice');
+  late final _setDrumKit = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Int32>, Int32),
+        int Function(Pointer<Void>, Pointer<Int32>, int)
+      >('metro_set_drum_kit');
+  late final _setDrums = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Int32, Int32, Float),
+        int Function(Pointer<Void>, int, int, double)
+      >('metro_set_drums');
+  late final _setPattern = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Int32, Int32, Int32, Pointer<Uint8>),
+        int Function(Pointer<Void>, int, int, int, Pointer<Uint8>)
+      >('metro_set_pattern');
+  late final _setSectionDrums = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Int32, Int32, Int32),
+        int Function(Pointer<Void>, int, int, int)
+      >('metro_set_section_drums');
+  late final _previewDrum = _lib
+      .lookupFunction<
+        Void Function(Pointer<Void>, Int32, Int32),
+        void Function(Pointer<Void>, int, int)
+      >('metro_preview_drum');
   late final _setRole = _lib
       .lookupFunction<
         Int32 Function(Pointer<Void>, Int32, Int32, Float, Float, Float),
@@ -312,6 +338,47 @@ class FfiEngine implements MetroEngine {
 
   @override
   void previewVoice(int wordIndex) => _previewVoice(_engine, wordIndex);
+
+  @override
+  void setDrumKit(List<int> soundIds) {
+    final ids = calloc<Int32>(soundIds.isEmpty ? 1 : soundIds.length);
+    try {
+      for (var i = 0; i < soundIds.length; i++) {
+        ids[i] = soundIds[i];
+      }
+      final rc = _setDrumKit(_engine, ids, soundIds.length);
+      if (rc != 0) throw EngineException('metro_set_drum_kit failed ($rc)');
+    } finally {
+      calloc.free(ids);
+    }
+  }
+
+  @override
+  void setDrums({required bool enabled, required bool clickOn, double gain = 1}) {
+    final rc = _setDrums(_engine, enabled ? 1 : 0, clickOn ? 1 : 0, gain);
+    if (rc != 0) throw EngineException('metro_set_drums failed ($rc)');
+  }
+
+  @override
+  void setPattern(int id, int stepsPerBeat, int steps, Uint8List grid) {
+    final buf = calloc<Uint8>(grid.isEmpty ? 1 : grid.length);
+    try {
+      buf.asTypedList(grid.length).setAll(0, grid);
+      final rc = _setPattern(_engine, id, stepsPerBeat, steps, buf);
+      if (rc != 0) throw EngineException('metro_set_pattern failed ($rc)');
+    } finally {
+      calloc.free(buf);
+    }
+  }
+
+  @override
+  void setSectionDrums(int section, int pattern, int fillPattern) {
+    final rc = _setSectionDrums(_engine, section, pattern, fillPattern);
+    if (rc != 0) throw EngineException('metro_set_section_drums failed ($rc)');
+  }
+
+  @override
+  void previewDrum(Drum drum, int strength) => _previewDrum(_engine, drum.index, strength);
 
   @override
   void setRole(SoundRole role, RoleSettings s) {

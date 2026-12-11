@@ -8,6 +8,7 @@ import 'package:metronome_app/songs/song.dart';
 import 'package:metronome_app/songs/song_repository.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 /// A phone on its side: wide enough for the single-column layout, but short.
 const landscape = Size(800, 360);
@@ -47,8 +48,7 @@ void main() {
   testWidgets('every main screen scrolls from the side margins in landscape', (tester) async {
     await pump(tester);
     for (final tab in ['Metronome', 'Songs', 'Playlists', 'Settings']) {
-      await tester.tap(find.text(tab));
-      await tester.pumpAndSettle();
+      await goToTab(tester, tab);
       expect(offsetOfFirstScrollable(tester), 0, reason: '$tab starts at the top');
       await swipeInLeftMargin(tester);
       expect(offsetOfFirstScrollable(tester), greaterThan(0), reason: '$tab scrolls from the left margin');
@@ -76,8 +76,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Playlists'));
-    await tester.pumpAndSettle();
+    await goToTab(tester, 'Playlists');
     await tester.tap(find.text('List 0'));
     await tester.pumpAndSettle();
     await swipeInLeftMargin(tester);

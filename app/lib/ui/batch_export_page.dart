@@ -51,6 +51,7 @@ class _BatchExportPageState extends State<BatchExportPage> {
     final m = widget.metronome;
     _options = m.exportPrefs.copyWith(
       includeClick: !m.clickMuted,
+      includeDrums: _all.any((s) => s.hasDrums && s.drums),
       includeVoice: m.voiceEnabled && m.voiceAvailable,
       includeCues: m.cuesEnabled && m.cuesAvailable,
     );
@@ -256,6 +257,7 @@ class _BatchExportPageState extends State<BatchExportPage> {
               voiceAvailable: m.voiceAvailable,
               cuesAvailable: m.cuesAvailable,
               anySongHasCues: _anyCues,
+              anySongHasDrums: _chosen.any((s) => s.hasDrums),
               cuesSubtitle: _anyCues
                   ? '"chorus", "break", … before each section that has one'
                   : 'None of the chosen songs has a voice cue yet',

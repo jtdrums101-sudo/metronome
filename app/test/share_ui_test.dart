@@ -13,6 +13,7 @@ import 'package:metronome_app/songs/song.dart';
 import 'package:metronome_app/songs/song_repository.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 const a = Song(id: 'a', name: 'Alpha', sections: [SongSection(name: 'Verse', bars: 4, bpmStart: 100)]);
 const b = Song(id: 'b', name: 'Bravo', sections: [SongSection(name: 'Intro', bars: 2, bpmStart: 90)]);
@@ -47,8 +48,7 @@ Future<Rig> pump(
     shareTransport: transport,
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(tab));
-  await tester.pumpAndSettle();
+  await goToTab(tester, tab);
   return Rig(tester, transport, sr, pr);
 }
 

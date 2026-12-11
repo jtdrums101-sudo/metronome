@@ -7,6 +7,7 @@ import 'package:metronome_app/songs/song.dart';
 import 'package:metronome_app/songs/song_repository.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 const two = Song(
   id: 's1',
@@ -70,8 +71,7 @@ void main() {
           reason: '$tab is labelled in the rail',
         );
       }
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
+      await goToTab(tester, 'Settings');
       expect(find.text('Click sounds'), findsOneWidget);
       await tester.tap(find.text('Metronome'));
       await tester.pumpAndSettle();
@@ -118,8 +118,7 @@ void main() {
     ) async {
       await open(tester, const Size(1000, 480));
       for (final tab in ['Songs', 'Playlists', 'Settings', 'Metronome']) {
-        await tester.tap(find.text(tab));
-        await tester.pumpAndSettle();
+        await goToTab(tester, tab);
         expect(tester.takeException(), isNull, reason: tab);
       }
     });

@@ -8,6 +8,7 @@ import 'package:metronome_app/songs/song.dart';
 import 'package:metronome_app/songs/song_repository.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 const a = Song(id: 'a', name: 'Alpha', sections: [SongSection(bars: 4, bpmStart: 120)]);
 const b = Song(id: 'b', name: 'Bravo', sections: [SongSection(bars: 8, bpmStart: 100)]);
@@ -29,8 +30,7 @@ Future<(FakeEngine, MemoryPlaylistRepository)> pump(
     playlistRepository: repo,
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Playlists'));
-  await tester.pumpAndSettle();
+  await goToTab(tester, 'Playlists');
   return (engine, repo);
 }
 

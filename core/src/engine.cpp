@@ -27,7 +27,7 @@ MetroSection sanitize(MetroSection s) {
 }
 
 Player::Player(Config cfg, int sampleRate) : cfg_(std::move(cfg)), sr_(sampleRate) {
-  voices_.reserve(64);
+  voices_.reserve(160);
 }
 
 void Player::start(int fromSection) {
@@ -40,6 +40,7 @@ void Player::start(int fromSection) {
   log_.clear();
   voiceLog_.clear();
   cueLog_.clear();
+  drumLog_.clear();
   firstEventDone_ = false;
   pendingPos_.clear();
   pos_ = MetroPosition{};
@@ -98,8 +99,47 @@ void Player::triggerSound(int soundId, float semitones, float decayMs, float gai
   if (useAnchor) start -= std::llround(v.s->anchorMs * 0.001 * sr_ / pitch);
   start = std::max(start, blockStart);  // never earlier than the block being rendered
   v.delay = int(start - blockStart);
-  if (voices_.size() >= 64) voices_.erase(voices_.begin());
+  v.startFrame = start;
+  if (voices_.size() >= 160) voices_.erase(voices_.begin());
   voices_.push_back(std::move(v));
+}
+
+void Player::triggerDrum(int drum, int strength, int64_t frame, int64_t blockStart) {
+  if (drum < 0 || drum >= METRO_DRUM_COUNT || strength < 1) return;
+  const int layer = std::clamp(strength, 1, METRO_DRUM_LAYERS) - 1;
+  const int id = cfg_.drums.kit[drum * METRO_DRUM_LAYERS + layer];
+  if (id < 0 || id >= int(cfg_.sounds.size())) return;
+  // a closed hat shuts a ringing open hat, at the closed hat's own time (hits are scheduled
+  // ahead, so the open hat keeps ringing until then)
+  if (drum == METRO_DRUM_HAT_CLOSED)
+    for (Voice& v : voices_)
+      if (v.drum == METRO_DRUM_HAT_OPEN && v.startFrame <= frame && (v.chokeFrame < 0 || frame < v.chokeFrame))
+        v.chokeFrame = frame;
+  triggerSound(id, 0, 0, cfg_.drums.gain, frame, blockStart, false);
+  if (!voices_.empty()) voices_.back().drum = drum;
+}
+
+// Schedules every drum step of the beat that starts at c_.nextTime. Called once per beat, on the
+// click's own clock, so drums and click cannot drift apart (also through tempo ramps).
+void Player::emitDrums(const MetroSection& S, double beatFrames, int64_t blockStart) {
+  if (!cfg_.drums.enabled || c_.sec >= int(cfg_.drums.sections.size())) return;
+  const SectionDrums sd = cfg_.drums.sections[c_.sec];
+  const bool fill = sd.fill >= 0 && S.bars > 0 && c_.bar == S.bars - 1;
+  const int pid = fill ? sd.fill : sd.pattern;
+  if (pid < 0 || pid >= int(cfg_.drums.patterns.size())) return;
+  const Pattern& P = cfg_.drums.patterns[pid];
+  if (P.steps < 1 || P.grid.size() < size_t(P.steps) * METRO_DRUM_COUNT) return;
+  for (int j = 0; j < P.stepsPerBeat; ++j) {
+    const int step = (c_.beat * P.stepsPerBeat + j) % P.steps;
+    const int64_t frame =
+        std::max<int64_t>(std::llround(c_.nextTime + beatFrames * j / P.stepsPerBeat), blockStart);
+    for (int d = 0; d < METRO_DRUM_COUNT; ++d) {
+      const int v = P.grid[size_t(d) * P.steps + step];
+      if (v < 1) continue;
+      triggerDrum(d, v, frame, blockStart);
+      if (logOn_) drumLog_.push_back({frame, d, v, c_.sec, c_.bar, step, fill});
+    }
+  }
 }
 
 void Player::announce(int cue, int64_t frame, int64_t blockStart) {
@@ -164,7 +204,8 @@ void Player::emitNext(int64_t blockStart) {
   // "count-in only": the counting (and the click being muted for it) stops with the count-in
   const bool voiceOn = cfg_.voice.enabled && (!cfg_.voice.countInOnly || ci);
   const bool muted = cfg_.voice.muteClick && (!cfg_.voice.countInOnly || ci);
-  if (!muted) triggerRole(role, g, frame, blockStart);
+  if (!muted && (cfg_.drums.clickOn || ci)) triggerRole(role, g, frame, blockStart);
+  if (!ci && c_.sub == 0) emitDrums(S, beatFrames, blockStart);
   if (voiceOn && c_.sub == 0 && c_.beat < METRO_VOICE_WORDS) {
     const int id = cfg_.voice.words[c_.beat];
     if (id >= 0 && id < int(cfg_.sounds.size())) {
@@ -250,7 +291,11 @@ void Player::render(float* out, int frames) {
     }
     int i = v.delay;
     v.delay = 0;
+    // 5 ms fade-out from the choke frame on
+    const int chokeAt = v.chokeFrame < 0 ? INT32_MAX : int(std::max<int64_t>(v.chokeFrame - framesDone_, 0));
+    const float chokeMul = float(std::exp(-std::log(10.0) * 3.0 / (0.005 * sr_)));
     for (; i < frames; ++i) {
+      if (i >= chokeAt) v.env *= chokeMul;
       size_t k = size_t(v.pos);
       if (k + 1 >= n) { v.alive = false; break; }
       float fr = float(v.pos - double(k));
@@ -262,6 +307,12 @@ void Player::render(float* out, int frames) {
       v.env *= v.envMul;
       if (v.env < 0.001f) { v.alive = false; break; }
     }
+  }
+  // Master limiter: a stateless soft knee above 0.9, so busy drum passages never clip and the
+  // output stays identical whatever the block size. Below 0.9 it does nothing.
+  for (int i = 0; i < 2 * frames; ++i) {
+    const float a = std::fabs(out[i]);
+    if (a > 0.9f) out[i] = std::copysign(0.9f + 0.1f * std::tanh((a - 0.9f) / 0.1f), out[i]);
   }
   voices_.erase(std::remove_if(voices_.begin(), voices_.end(),
                                [](const Voice& v) { return !v.alive; }),
@@ -402,6 +453,54 @@ void metro_preview_cue(MetroEngine* e, int32_t cueIndex) {
 void metro_preview_voice(MetroEngine* e, int32_t wordIndex) {
   std::lock_guard<std::mutex> l(e->m);
   e->p.previewVoice(wordIndex);
+}
+
+int32_t metro_set_drum_kit(MetroEngine* e, const int32_t* soundIds, int32_t count) {
+  if (count < 0 || count > METRO_DRUM_COUNT * METRO_DRUM_LAYERS || (count > 0 && !soundIds)) return -1;
+  std::lock_guard<std::mutex> l(e->m);
+  DrumCfg& d = e->p.config().drums;
+  for (int i = 0; i < METRO_DRUM_COUNT * METRO_DRUM_LAYERS; ++i) d.kit[i] = i < count ? soundIds[i] : -1;
+  return 0;
+}
+
+int32_t metro_set_drums(MetroEngine* e, int32_t enabled, int32_t clickOn, float gain) {
+  std::lock_guard<std::mutex> l(e->m);
+  DrumCfg& d = e->p.config().drums;
+  d.enabled = enabled != 0;
+  d.clickOn = clickOn != 0;
+  d.gain = std::clamp(gain, 0.0f, 2.0f);
+  return 0;
+}
+
+int32_t metro_set_pattern(MetroEngine* e, int32_t id, int32_t stepsPerBeat, int32_t steps,
+                          const uint8_t* grid) {
+  if (id < 0 || id >= METRO_MAX_PATTERNS || stepsPerBeat < 1 || stepsPerBeat > 12 || steps < 1 ||
+      steps > METRO_MAX_PATTERN_STEPS || !grid)
+    return -1;
+  Pattern p;
+  p.stepsPerBeat = stepsPerBeat;
+  p.steps = steps;
+  p.grid.assign(grid, grid + size_t(steps) * METRO_DRUM_COUNT);
+  for (uint8_t& c : p.grid) c = std::min<uint8_t>(c, 3);
+  std::lock_guard<std::mutex> l(e->m);
+  auto& v = e->p.config().drums.patterns;
+  if (int(v.size()) <= id) v.resize(size_t(id) + 1);
+  v[size_t(id)] = std::move(p);
+  return 0;
+}
+
+int32_t metro_set_section_drums(MetroEngine* e, int32_t section, int32_t pattern, int32_t fillPattern) {
+  if (section < 0 || section >= 256) return -1;
+  std::lock_guard<std::mutex> l(e->m);
+  auto& v = e->p.config().drums.sections;
+  if (int(v.size()) <= section) v.resize(size_t(section) + 1);
+  v[size_t(section)] = {pattern, fillPattern};
+  return 0;
+}
+
+void metro_preview_drum(MetroEngine* e, int32_t drum, int32_t strength) {
+  std::lock_guard<std::mutex> l(e->m);
+  e->p.previewDrum(drum, strength);
 }
 
 void metro_preview(MetroEngine* e, int32_t role) {

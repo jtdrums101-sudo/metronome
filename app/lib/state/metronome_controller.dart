@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../drums/drum.dart';
+import '../drums/drum_kit.dart';
+import '../drums/groove_library.dart';
 import '../engine/metro_engine.dart';
 import '../engine/models.dart';
 import '../engine/sound_library.dart';
@@ -23,13 +26,17 @@ class MetronomeController extends ChangeNotifier {
     this.library, {
     this.voice = const VoiceLibrary([]),
     this.cues = const CueLibrary([]),
+    this.drumKit = DrumKit.none,
+    GrooveLibrary? grooves,
     this.keeper = const NoopPlaybackKeeper(),
     this.settings,
-  }) : _defaults = defaultRolesFor(library) {
+  })  : grooves = grooves ?? GrooveLibrary(),
+        _defaults = defaultRolesFor(library) {
     _roles = Map.of(_defaults);
     for (final e in _roles.entries) {
       engine.setRole(e.key, e.value);
     }
+    if (drumKit.available) engine.setDrumKit(drumKit.soundIds);
     _pushVoice();
     _pushCues();
     _pushSong();
@@ -64,6 +71,10 @@ class MetronomeController extends ChangeNotifier {
   final SoundLibrary library;
   final VoiceLibrary voice;
   final CueLibrary cues;
+  final DrumKit drumKit;
+
+  /// The built-in and the user's own drum grooves.
+  final GrooveLibrary grooves;
 
   /// Keeps playback alive in the background (Android foreground service).
   final PlaybackKeeper keeper;
@@ -392,6 +403,7 @@ class MetronomeController extends ChangeNotifier {
     if (_playing) stop();
     try {
       engine.setSong(song.toEngineSections(), loop: false);
+      _pushDrums(song, include: o.includeDrums, clickOn: o.includeClick);
       engine.setVoice(
         enabled: o.includeVoice && voice.available,
         gain: _voiceGain,
@@ -429,6 +441,16 @@ class MetronomeController extends ChangeNotifier {
 
   void previewRole(SoundRole r) => engine.preview(r);
 
+  /// Plays one drum hit (strength 1..3) so you can hear a step you just switched on.
+  void previewDrum(Drum drum, int strength) => engine.previewDrum(drum, strength);
+
+  /// Sends the playing song's grooves to the engine again, after one was edited, so the
+  /// change is heard straight away.
+  void refreshDrums() {
+    final song = _activeSong;
+    if (song != null) _pushDrums(song);
+  }
+
   // ---- transport
 
   void togglePlay() => _playing ? stop() : play();
@@ -453,6 +475,7 @@ class MetronomeController extends ChangeNotifier {
     _activeSong = song;
     _pendingSection = null;
     engine.setSong(song.toEngineSections(), loop: loop ?? song.loop);
+    _pushDrums(song);
     _begin(fromSection: fromSection?.clamp(0, song.sections.length - 1));
   }
 
@@ -550,7 +573,35 @@ class MetronomeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sends [song]'s grooves to the engine: each distinct groove or fill becomes one engine
+  /// pattern, and every section is pointed at its own. [include] false leaves the drums out
+  /// (export without drums); [clickOn] false mutes the click in addition to the song's own setting.
+  void _pushDrums(Song song, {bool include = true, bool clickOn = true}) {
+    final ids = <String, int>{};
+    int slot(String? id) {
+      if (id == null) return -1;
+      final existing = ids[id];
+      if (existing != null) return existing;
+      final g = grooves.byId(id);
+      if (g == null || ids.length >= 500) return -1; // deleted groove: that section stays quiet
+      final n = ids.length;
+      ids[id] = n;
+      engine.setPattern(n, g.stepsPerBeat, g.steps, g.toGrid());
+      return n;
+    }
+
+    for (var i = 0; i < song.sections.length; i++) {
+      final s = song.sections[i];
+      engine.setSectionDrums(i, slot(s.groove), s.groove == null ? -1 : slot(s.fill));
+    }
+    final drumsOn = include && song.drums && ids.isNotEmpty;
+    // never leave a song silent: with the drums off (or none to play) the click stays on
+    final click = clickOn && (song.click || !drumsOn);
+    engine.setDrums(enabled: drumsOn, clickOn: click);
+  }
+
   void _pushSong() {
+    engine.setDrums(enabled: false, clickOn: true); // the live metronome has no drums
     engine.setSong([
       Section(
         bars: 0, // endless until stopped

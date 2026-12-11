@@ -42,6 +42,7 @@ class ExportOptions {
     this.includeClick = true,
     this.includeVoice = false,
     this.includeCues = false,
+    this.includeDrums = false,
   });
 
   final ExportFormat format;
@@ -51,6 +52,9 @@ class ExportOptions {
   final bool includeVoice;
   final bool includeCues;
 
+  /// Mix the song's drum grooves into the file (only songs with grooves have any).
+  final bool includeDrums;
+
   ExportOptions copyWith({
     ExportFormat? format,
     int? sampleRate,
@@ -58,6 +62,7 @@ class ExportOptions {
     bool? includeClick,
     bool? includeVoice,
     bool? includeCues,
+    bool? includeDrums,
   }) =>
       ExportOptions(
         format: format ?? this.format,
@@ -66,10 +71,11 @@ class ExportOptions {
         includeClick: includeClick ?? this.includeClick,
         includeVoice: includeVoice ?? this.includeVoice,
         includeCues: includeCues ?? this.includeCues,
+        includeDrums: includeDrums ?? this.includeDrums,
       );
 
   /// Audio needs at least one of click, counting voice or section announcements.
-  bool get hasSound => includeClick || includeVoice || includeCues;
+  bool get hasSound => includeClick || includeVoice || includeCues || includeDrums;
 }
 
 /// Approximate size of the exported file, or null when it cannot be predicted well (FLAC).

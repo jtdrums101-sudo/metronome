@@ -40,10 +40,32 @@ struct CueCfg {
   CueCfg() { for (int& w : words) w = -1; }
 };
 
+struct Pattern {
+  int stepsPerBeat = 4;
+  int steps = 16;
+  std::vector<uint8_t> grid;  // METRO_DRUM_COUNT rows x steps columns, 0 off .. 3 loud
+};
+
+struct SectionDrums {
+  int pattern = -1;
+  int fill = -1;
+};
+
+struct DrumCfg {
+  bool enabled = false;
+  bool clickOn = true;
+  float gain = 1.0f;
+  int kit[METRO_DRUM_COUNT * METRO_DRUM_LAYERS];
+  std::vector<Pattern> patterns;
+  std::vector<SectionDrums> sections;
+  DrumCfg() { for (int& k : kit) k = -1; }
+};
+
 struct Config {
   std::vector<SamplePtr> sounds;
   VoiceCfg voice;
   CueCfg cues;
+  DrumCfg drums;
   RoleCfg roles[METRO_ROLE_COUNT];
   std::vector<MetroSection> song;
   bool loop = false;
@@ -60,6 +82,15 @@ struct VoiceEvent {
 struct CueEvent {
   int64_t startFrame;
   int cue;
+};
+
+// A drum hit that was scheduled (for tests).
+struct DrumEvent {
+  int64_t frame;
+  int drum;
+  int strength;
+  int section, bar, step;
+  bool fill;
 };
 
 struct Event {
@@ -87,6 +118,9 @@ class Player {
   void preview(int role) { triggerRole(role, 1.0f, framesDone_, framesDone_); }
   void previewVoice(int word);
   void previewCue(int cue);  // cue is 0-based
+  void previewDrum(int drum, int strength) {
+    triggerDrum(drum, strength, framesDone_, framesDone_);
+  }
   bool running() const { return running_; }
 
   // Interleaved stereo. Output is bit-identical regardless of block size.
@@ -104,6 +138,7 @@ class Player {
   const std::vector<Event>& log() const { return log_; }
   const std::vector<VoiceEvent>& voiceLog() const { return voiceLog_; }
   const std::vector<CueEvent>& cueLog() const { return cueLog_; }
+  const std::vector<DrumEvent>& drumLog() const { return drumLog_; }
 
  private:
   struct Voice {
@@ -112,6 +147,9 @@ class Player {
     float gain = 1, env = 1, envMul = 1;
     int delay = 0;
     bool alive = true;
+    int drum = -1;  // which drum this voice is, for the hi-hat choke
+    int64_t startFrame = 0;
+    int64_t chokeFrame = -1;  // the frame a closed hat shuts this voice (-1 = never)
   };
   struct Cursor {
     int sec = 0;
@@ -126,6 +164,8 @@ class Player {
   void emitNext(int64_t blockStart);
   void announce(int cue, int64_t frame, int64_t blockStart);
   void nextSection();
+  void emitDrums(const MetroSection& s, double beatFrames, int64_t blockStart);
+  void triggerDrum(int drum, int strength, int64_t frame, int64_t blockStart);
   void triggerRole(int role, float gain, int64_t frame, int64_t blockStart);
   void triggerSound(int soundId, float semitones, float decayMs, float gain,
                     int64_t frame, int64_t blockStart, bool useAnchor);
@@ -145,6 +185,7 @@ class Player {
   std::vector<Event> log_;
   std::vector<VoiceEvent> voiceLog_;
   std::vector<CueEvent> cueLog_;
+  std::vector<DrumEvent> drumLog_;
   bool firstEventDone_ = false;
   int jumpTo_ = -1;
   int announceAt_ = -1;  // section whose name is spoken on the next downbeat

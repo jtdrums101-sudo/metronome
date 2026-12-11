@@ -6,6 +6,7 @@ import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/engine/sound_library.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 Future<FakeEngine> open(WidgetTester tester, {bool voices = true, Size size = const Size(390, 844)}) async {
   tester.view.physicalSize = size;
@@ -19,8 +20,7 @@ Future<FakeEngine> open(WidgetTester tester, {bool voices = true, Size size = co
     cues: voices ? const CueLibrary([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) : const CueLibrary([]),
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Settings'));
-  await tester.pumpAndSettle();
+  await goToTab(tester, 'Settings');
   return engine;
 }
 

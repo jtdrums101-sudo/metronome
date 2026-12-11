@@ -6,6 +6,7 @@ import 'package:metronome_app/engine/models.dart';
 import 'package:metronome_app/engine/sound_library.dart';
 
 import 'controller_test.dart' show testLibrary;
+import 'nav_helper.dart';
 
 Future<FakeEngine> pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(900, 1800);
@@ -213,8 +214,7 @@ void main() {
         findsOneWidget,
       );
       for (final tab in ['Songs', 'Playlists', 'Settings', 'Metronome']) {
-        await tester.tap(find.text(tab));
-        await tester.pumpAndSettle();
+        await goToTab(tester, tab);
         expect(tester.takeException(), isNull, reason: 'tab $tab');
         // lists build lazily: scroll to the very bottom so every card is laid out
         final lists = find.byType(ListView);
@@ -229,8 +229,7 @@ void main() {
 
   testWidgets('sounds tab previews a role and edits its pitch', (tester) async {
     final engine = await pumpApp(tester);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await goToTab(tester, 'Settings');
     await tester.tap(find.byKey(const Key('preview-accent')));
     expect(engine.previews, [SoundRole.accent]);
 

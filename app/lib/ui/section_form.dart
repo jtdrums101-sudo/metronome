@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../engine/models.dart' show CueWord;
 import '../songs/song.dart';
+import '../state/metronome_controller.dart';
 import '../state/meter.dart';
+import 'groove_pages.dart';
 import 'hold_repeat_button.dart';
 import 'meter_picker.dart';
 import 'number_dialog.dart';
@@ -32,7 +34,11 @@ class SectionForm extends StatelessWidget {
     required this.listenable,
     required this.read,
     required this.write,
+    this.metronome,
   });
+
+  /// When given, the section's drums can be chosen and edited here (a Click | Drums switch).
+  final MetronomeController? metronome;
 
   final int index;
   final Listenable listenable;
@@ -49,6 +55,72 @@ class SectionForm extends StatelessWidget {
     final v = await showNumberDialog(context,
         title: title, initial: initial, min: min, max: max, suffix: suffix);
     if (v != null) set(v);
+  }
+
+  /// The drum settings of one section: its groove, the fill, and a way into the groove editor.
+  List<Widget> _drumsLines(BuildContext context, SongSection s) {
+    final m = metronome!;
+    final lib = m.grooves;
+    final g = lib.byId(s.groove);
+    final f = lib.byId(s.fill);
+    final i = index;
+    final t = Theme.of(context);
+    return [
+      _Line(
+        label: 'Groove',
+        value: g?.name ?? (s.groove == null ? 'None' : 'Missing'),
+        fieldKey: Key('groove-$i'),
+        onTap: () async {
+          final r = await pickGroove(context, lib, fills: false, current: s.groove, noneLabel: 'None (no drums here)');
+          if (r == null) return;
+          final cur = read();
+          write(r.value == null ? cur.copyWith(clearGroove: true, clearFill: true) : cur.copyWith(groove: r.value));
+        },
+      ),
+      if (g != null) ...[
+        _Line(
+          label: 'Fill on the last bar',
+          value: f?.name ?? 'None',
+          fieldKey: Key('fill-$i'),
+          onTap: () async {
+            final r = await pickGroove(context, lib, fills: true, current: s.fill);
+            if (r == null) return;
+            final cur = read();
+            write(r.value == null ? cur.copyWith(clearFill: true) : cur.copyWith(fill: r.value));
+          },
+        ),
+        if (!g.fitsMeter(s.num))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  'This groove is written for ${g.num}/${g.den}; the section is ${s.num}/${s.den}, so it is cut or repeated.',
+                  key: Key('groove-mismatch-$i'),
+                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              TextButton(
+                key: Key('groove-use-meter-$i'),
+                onPressed: () => write(read().withMeter(g.num, g.den)),
+                child: Text('Use ${g.num}/${g.den}'),
+              ),
+            ]),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: Key('groove-edit-$i'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => GrooveEditorPage(grooveId: g.id, metronome: m)),
+            ),
+            icon: const Icon(Icons.tune),
+            label: const Text('Edit this groove'),
+          ),
+        ),
+      ],
+    ];
   }
 
   @override
@@ -148,53 +220,60 @@ class SectionForm extends StatelessWidget {
                 },
               ),
             ),
-            _Line(
-              label: 'Subdivision',
-              value: subdivText(s),
-              fieldKey: Key('subdiv-$i'),
-              onTap: () async {
-                final r = await showChoiceSheet<int>(
-                  context,
-                  title: 'Subdivision',
-                  hint: 'Quiet ticks between the beats: 2 = eighths, 3 = triplets, 4 = sixteenths.',
-                  current: s.subdiv,
-                  options: const [(1, 'Off'), (2, '2 per beat'), (3, '3 per beat'), (4, '4 per beat'), (6, '6 per beat')],
-                );
-                if (r != null) write(read().copyWith(subdiv: r.value));
-              },
-            ),
-            _Line(
-              label: 'Count-in',
-              value: countInText(s),
-              fieldKey: Key('countin-$i'),
-              onTap: () async {
-                final r = await showChoiceSheet<int>(
-                  context,
-                  title: 'Count-in before this section',
-                  current: s.countInBars,
-                  options: const [(0, 'None'), (1, '1 bar'), (2, '2 bars'), (4, '4 bars')],
-                );
-                if (r != null) write(read().copyWith(countInBars: r.value));
-              },
-            ),
-            _Line(
-              label: 'Voice announces',
-              value: cueLabel(s.cue),
-              fieldKey: Key('cue-$i'),
-              last: true,
-              onTap: () async {
-                final r = await showChoiceSheet<CueWord?>(
-                  context,
-                  title: 'Voice announces this section',
-                  hint: 'Spoken during the last two beats before it starts.',
-                  current: s.cue,
-                  options: [(null, 'Nothing'), for (final w in CueWord.values) (w, w.label)],
-                );
-                if (r != null) {
-                  final cur = read();
-                  write(r.value == null ? cur.copyWith(clearCue: true) : cur.copyWith(cue: r.value));
-                }
-              },
+            _ClickDrumsTabs(
+              index: i,
+              hasDrums: metronome != null,
+              clickChildren: [
+                _Line(
+                  label: 'Subdivision',
+                  value: subdivText(s),
+                  fieldKey: Key('subdiv-$i'),
+                  onTap: () async {
+                    final r = await showChoiceSheet<int>(
+                      context,
+                      title: 'Subdivision',
+                      hint: 'Quiet ticks between the beats: 2 = eighths, 3 = triplets, 4 = sixteenths.',
+                      current: s.subdiv,
+                      options: const [(1, 'Off'), (2, '2 per beat'), (3, '3 per beat'), (4, '4 per beat'), (6, '6 per beat')],
+                    );
+                    if (r != null) write(read().copyWith(subdiv: r.value));
+                  },
+                ),
+                _Line(
+                  label: 'Count-in',
+                  value: countInText(s),
+                  fieldKey: Key('countin-$i'),
+                  onTap: () async {
+                    final r = await showChoiceSheet<int>(
+                      context,
+                      title: 'Count-in before this section',
+                      current: s.countInBars,
+                      options: const [(0, 'None'), (1, '1 bar'), (2, '2 bars'), (4, '4 bars')],
+                    );
+                    if (r != null) write(read().copyWith(countInBars: r.value));
+                  },
+                ),
+                _Line(
+                  label: 'Voice announces',
+                  value: cueLabel(s.cue),
+                  fieldKey: Key('cue-$i'),
+                  last: true,
+                  onTap: () async {
+                    final r = await showChoiceSheet<CueWord?>(
+                      context,
+                      title: 'Voice announces this section',
+                      hint: 'Spoken during the last two beats before it starts.',
+                      current: s.cue,
+                      options: [(null, 'Nothing'), for (final w in CueWord.values) (w, w.label)],
+                    );
+                    if (r != null) {
+                      final cur = read();
+                      write(r.value == null ? cur.copyWith(clearCue: true) : cur.copyWith(cue: r.value));
+                    }
+                  },
+                ),
+              ],
+              drumsChildren: () => _drumsLines(context, s),
             ),
           ],
         );
@@ -297,6 +376,54 @@ class _Stepper extends StatelessWidget {
           key: plusKey,
           child: HoldRepeatButton(icon: Icons.add, label: 'More $what', size: 40, onStep: onPlus),
         ),
+      ],
+    );
+  }
+}
+
+
+/// Click | Drums: the settings of the click (subdivision, count-in, voice) or of the drums
+/// (groove, fill) for one section. Tempo, bars and meter above are shared by both.
+class _ClickDrumsTabs extends StatefulWidget {
+  const _ClickDrumsTabs({
+    required this.index,
+    required this.hasDrums,
+    required this.clickChildren,
+    required this.drumsChildren,
+  });
+
+  final int index;
+  final bool hasDrums;
+  final List<Widget> clickChildren;
+  final List<Widget> Function() drumsChildren;
+
+  @override
+  State<_ClickDrumsTabs> createState() => _ClickDrumsTabsState();
+}
+
+class _ClickDrumsTabsState extends State<_ClickDrumsTabs> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.hasDrums) return Column(children: widget.clickChildren);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: SegmentedButton<int>(
+            key: Key('section-tabs-${widget.index}'),
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: 0, label: const Text('Click'), icon: const Icon(Icons.graphic_eq), tooltip: 'Click settings'),
+              ButtonSegment(value: 1, label: const Text('Drums'), icon: const Icon(Icons.album_outlined), tooltip: 'Drum settings'),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (v) => setState(() => _tab = v.first),
+          ),
+        ),
+        if (_tab == 0) ...widget.clickChildren else ...widget.drumsChildren(),
       ],
     );
   }

@@ -25,7 +25,14 @@ class SongSection {
     this.countInBars = 0,
     this.groups = const [],
     this.cue,
+    this.groove,
+    this.fill,
   }) : bpmEnd = bpmEnd ?? bpmStart;
+
+  /// The drum groove this section plays (a groove id; null = no drums here) and the fill that
+  /// replaces it on the section's last bar (null = none).
+  final String? groove;
+  final String? fill;
 
   /// Spoken before this section starts (when voice cues are on).
   final CueWord? cue;
@@ -56,6 +63,10 @@ class SongSection {
     List<int>? groups,
     CueWord? cue,
     bool clearCue = false,
+    String? groove,
+    bool clearGroove = false,
+    String? fill,
+    bool clearFill = false,
   }) =>
       SongSection(
         name: name ?? this.name,
@@ -68,6 +79,8 @@ class SongSection {
         countInBars: countInBars ?? this.countInBars,
         groups: groups ?? this.groups,
         cue: clearCue ? null : (cue ?? this.cue),
+        groove: clearGroove ? null : (groove ?? this.groove),
+        fill: clearFill ? null : (fill ?? this.fill),
       ).sanitized();
 
   /// New time signature, played straight (only the first beat accented). Accent
@@ -96,6 +109,8 @@ class SongSection {
       countInBars: countInBars.clamp(0, 8),
       groups: g,
       cue: cue,
+      groove: groove,
+      fill: fill,
     );
   }
 
@@ -122,6 +137,8 @@ class SongSection {
         'countInBars': countInBars,
         'groups': groups,
         if (cue != null) 'cue': cue!.key,
+        if (groove != null) 'groove': groove,
+        if (fill != null) 'fill': fill,
       };
 
   factory SongSection.fromJson(Map<String, dynamic> j) {
@@ -139,6 +156,8 @@ class SongSection {
       countInBars: i('countInBars', 0),
       groups: [for (final g in (j['groups'] as List? ?? const [])) _asInt(g) ?? 1],
       cue: CueWord.fromKey(j['cue'] as String?),
+      groove: j['groove'] as String?,
+      fill: j['fill'] as String?,
     ).sanitized();
   }
 
@@ -161,6 +180,8 @@ class Song {
     this.name = 'New song',
     this.sections = const [],
     this.loop = false,
+    this.drums = true,
+    this.click = true,
   });
 
   final String id;
@@ -170,11 +191,21 @@ class Song {
   /// Repeat from the top when the last section ends (the count-in is skipped on repeats).
   final bool loop;
 
-  Song copyWith({String? name, List<SongSection>? sections, bool? loop}) => Song(
+  /// Play the sections' drum grooves, and play the click. Either can be turned off to practise
+  /// with just the other (drums need grooves on the sections to make any sound).
+  final bool drums;
+  final bool click;
+
+  /// True when at least one section has a groove.
+  bool get hasDrums => sections.any((s) => s.groove != null);
+
+  Song copyWith({String? name, List<SongSection>? sections, bool? loop, bool? drums, bool? click}) => Song(
         id: id,
         name: name ?? this.name,
         sections: sections ?? this.sections,
         loop: loop ?? this.loop,
+        drums: drums ?? this.drums,
+        click: click ?? this.click,
       );
 
   int get totalBars => sections.fold(0, (a, s) => a + s.bars);
@@ -201,6 +232,8 @@ class Song {
         'id': id,
         'name': name,
         'loop': loop,
+        if (!drums) 'drums': false,
+        if (!click) 'click': false,
         'sections': [for (final s in sections) s.toJson()],
       };
 
@@ -208,6 +241,8 @@ class Song {
         id: j['id'] as String,
         name: (j['name'] as String?) ?? 'Untitled',
         loop: (j['loop'] as bool?) ?? false,
+        drums: (j['drums'] as bool?) ?? true,
+        click: (j['click'] as bool?) ?? true,
         sections: [
           for (final s in (j['sections'] as List? ?? const []))
             SongSection.fromJson(s as Map<String, dynamic>),
