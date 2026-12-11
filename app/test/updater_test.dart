@@ -301,7 +301,7 @@ void main() {
       final next = Directory('${root.path}\\new')..createSync();
       File('${app.path}\\fake.cmd').writeAsStringSync('@echo off\r\necho old> "%~dp0marker.txt"\r\n');
       File('${app.path}\\keep.txt').writeAsStringSync('stays');
-      File('${next.path}\\fake.cmd').writeAsStringSync('@echo off\r\necho new> "%~dp0marker.txt"\r\n');
+      File('${next.path}\\fake.cmd').writeAsStringSync('@echo off\r\necho new version of the app> "%~dp0marker.txt"\r\n');
       Directory('${next.path}\\data').createSync();
       File('${next.path}\\data\\app.so').writeAsStringSync('new data');
       final log = '${root.path}\\update.log';
@@ -331,7 +331,7 @@ void main() {
       }
       expect(text, contains('Starting the app'), reason: 'log:\n$text');
       expect(text, isNot(contains('restoring')), reason: 'log:\n$text');
-      expect(File('${app.path}\\fake.cmd').readAsStringSync(), contains('echo new'));
+      expect(File('${app.path}\\fake.cmd').readAsStringSync(), contains("echo new version"));
       expect(File('${app.path}\\data\\app.so').readAsStringSync(), 'new data');
       expect(File('${app.path}\\keep.txt').readAsStringSync(), 'stays'); // other files untouched
       expect(File('${root.path}\\backup\\fake.cmd').readAsStringSync(), contains('echo old'));
