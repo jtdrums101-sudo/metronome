@@ -83,10 +83,10 @@ void main() {
     expect(find.byKey(const Key('format-flac16')), findsNothing, reason: 'bit depths of the chosen family only');
     await runExport(tester);
     expect(r.engine.lastExport, (format: AudioFileFormat.wav, bits: 24, sampleRate: 48000, channels: 2));
-    expect(r.dest.saved.keys.single, 'Two parts.wav');
+    expect(r.dest.saved.keys.single, 'Two parts - click.wav');
     expect(find.byKey(const Key('export-done')), findsOneWidget);
-    expect(find.textContaining('Saved Two parts.wav'), findsOneWidget);
-    expect(find.text('/saved/Two parts.wav'), findsOneWidget);
+    expect(find.textContaining('Saved Two parts - click.wav'), findsOneWidget);
+    expect(find.text('/saved/Two parts - click.wav'), findsOneWidget);
     expect(r.tmp.listSync(), isEmpty);
   });
 
@@ -142,7 +142,7 @@ void main() {
     expect(find.text('.flac'), findsOneWidget, reason: 'the extension follows the format');
     await runExport(tester);
     expect(r.engine.lastExport, (format: AudioFileFormat.flac, bits: 24, sampleRate: 44100, channels: 1));
-    expect(r.dest.saved.keys.single, 'Two parts.flac');
+    expect(r.dest.saved.keys.single, 'Two parts - click.flac');
     expect(r.dest.lastRequest!.mimeType, 'audio/flac');
   });
 
@@ -166,7 +166,7 @@ void main() {
     expect(find.textContaining('MIDI channel 10'), findsOneWidget);
     await runExport(tester);
     expect(r.engine.lastExport, isNull, reason: 'no audio render for MIDI');
-    final smf = parseSmf(r.dest.saved['Two parts.mid']!);
+    final smf = parseSmf(r.dest.saved['Two parts - click.mid']!);
     expect(smf.meta(0, 0x06).map((m) => m.text), ['Verse', 'Chorus']);
   });
 

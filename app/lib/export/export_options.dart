@@ -106,6 +106,10 @@ String sanitizeFileName(String name, {String fallback = 'song'}) {
   return s.length > 100 ? s.substring(0, 100) : s;
 }
 
+/// The name an exported file gets by default: "<song name> - click" (the extension is added
+/// by the caller), so the files sit together and say what they are.
+String clickStem(String songName) => '${sanitizeFileName(songName, fallback: 'Untitled')} - click';
+
 /// Largest set of songs exported into one file: the whole file is built in memory and
 /// handed to the system's save dialog, so it has to stay modest.
 const maxBatchBytes = 400 * 1024 * 1024;

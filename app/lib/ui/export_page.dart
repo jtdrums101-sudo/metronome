@@ -46,7 +46,7 @@ class _ExportPageState extends State<ExportPage> {
       includeVoice: m.voiceEnabled && m.voiceAvailable,
       includeCues: m.cuesEnabled && m.cuesAvailable && _songHasCues,
     );
-    _name = TextEditingController(text: sanitizeFileName(widget.song.name));
+    _name = TextEditingController(text: clickStem(widget.song.name));
   }
 
   @override

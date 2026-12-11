@@ -80,7 +80,7 @@ class SongExporter {
     if (options.format.isAudio && !options.hasSound) {
       throw ExportException('Nothing to export: switch on the click, the voice count or the announcements.');
     }
-    final fileName = '${sanitizeFileName(fileStem ?? song.name)}.${options.format.extension}';
+    final fileName = '${sanitizeFileName(fileStem ?? clickStem(song.name))}.${options.format.extension}';
     final bytes = await _render(song, options);
 
     final String? saved;
@@ -154,7 +154,7 @@ class SongExporter {
       );
     }
 
-    final stems = uniqueStems([for (final s in usable) sanitizeFileName(s.name, fallback: 'Untitled')]);
+    final stems = uniqueStems([for (final s in usable) clickStem(s.name)]);
     final folderMode = destination.savesToFolder;
     final archive = Archive();
     final files = <String, Uint8List>{};

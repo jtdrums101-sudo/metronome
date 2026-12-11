@@ -63,9 +63,9 @@ void main() {
       expect(r!.fileName, 'MetronomeX songs.zip');
       expect(r.count, 3);
       expect(dest.lastRequest!.mimeType, 'application/zip');
-      expect(r.fileNames, ['Blue Monk.wav', 'Odd meter.wav', 'Ramp.wav']);
+      expect(r.fileNames, ['Blue Monk - click.wav', 'Odd meter - click.wav', 'Ramp - click.wav']);
       final zip = unzip(dest.saved['MetronomeX songs.zip']!);
-      expect(zip.files.map((f) => f.name), ['Blue Monk.wav', 'Odd meter.wav', 'Ramp.wav']);
+      expect(zip.files.map((f) => f.name), ['Blue Monk - click.wav', 'Odd meter - click.wav', 'Ramp - click.wav']);
       for (final f in zip.files) {
         expect(f.size, 1000, reason: '${f.name} holds the bytes the engine wrote');
       }
@@ -85,8 +85,8 @@ void main() {
       expect(r!.asFolder, isTrue);
       expect(r.savedTo, '/saved/folder');
       expect(r.count, 3);
-      expect(r.fileNames, ['Blue Monk.wav', 'Odd meter.wav', 'Blue Monk (2).wav']);
-      expect(dest.folderSaved.keys, ['Blue Monk.wav', 'Odd meter.wav', 'Blue Monk (2).wav']);
+      expect(r.fileNames, ['Blue Monk - click.wav', 'Odd meter - click.wav', 'Blue Monk - click (2).wav']);
+      expect(dest.folderSaved.keys, ['Blue Monk - click.wav', 'Odd meter - click.wav', 'Blue Monk - click (2).wav']);
       expect(dest.saved, isEmpty, reason: 'nothing was zipped');
       for (final b in dest.folderSaved.values) {
         expect(b.length, 1000);
@@ -110,29 +110,29 @@ void main() {
       dest.folderMode = true;
       final r = await exporter.exportMany([song('a', 'Solo')], const ExportOptions());
       expect(r!.asFolder, isFalse);
-      expect(dest.saved.keys.single, startsWith('Solo.'));
+      expect(dest.saved.keys.single, startsWith('Solo - click.'));
       expect(dest.folderSaved, isEmpty);
     });
 
     test('freeName never overwrites: a number is added to the end of the name', () {
-      final taken = {'a.wav', 'a (2).wav', 'b'};
-      expect(freeName('c.wav', taken.contains), 'c.wav');
-      expect(freeName('a.wav', taken.contains), 'a (3).wav');
+      final taken = {'a - click.wav', 'a - click (2).wav', 'b'};
+      expect(freeName('c - click.wav', taken.contains), 'c - click.wav');
+      expect(freeName('a - click.wav', taken.contains), 'a - click (3).wav');
       expect(freeName('b', taken.contains), 'b (2)');
     });
 
     test('freeName on a real folder keeps the files already there', () async {
       final dir = Directory.systemTemp.createTempSync('folder_write');
       addTearDown(() => dir.deleteSync(recursive: true));
-      File('${dir.path}${Platform.pathSeparator}A.wav').writeAsStringSync('old');
+      File('${dir.path}${Platform.pathSeparator}A - click.wav').writeAsStringSync('old');
       final written = <String>[];
-      for (final n in ['A.wav', 'B.wav']) {
+      for (final n in ['A - click.wav', 'B - click.wav']) {
         final name = freeName(n, (x) => File('${dir.path}${Platform.pathSeparator}$x').existsSync());
         File('${dir.path}${Platform.pathSeparator}$name').writeAsStringSync('new');
         written.add(name);
       }
-      expect(written, ['A (2).wav', 'B.wav']);
-      expect(File('${dir.path}${Platform.pathSeparator}A.wav').readAsStringSync(), 'old');
+      expect(written, ['A - click (2).wav', 'B - click.wav']);
+      expect(File('${dir.path}${Platform.pathSeparator}A - click.wav').readAsStringSync(), 'old');
     });
 
     test('every song really is rendered with the same options', () async {
@@ -150,7 +150,7 @@ void main() {
       expect(seen, ['A', 'B', 'C']);
       expect(engine.lastExport, (format: AudioFileFormat.flac, bits: 16, sampleRate: 44100, channels: 2));
       final zip = unzip(dest.saved['MetronomeX songs.zip']!);
-      expect(zip.files.map((f) => f.name), ['A.flac', 'B.flac', 'C.flac']);
+      expect(zip.files.map((f) => f.name), ['A - click.flac', 'B - click.flac', 'C - click.flac']);
     });
 
     test('names are made safe and unique', () async {
@@ -158,15 +158,15 @@ void main() {
         [song('a', 'Intro'), song('b', 'intro'), song('c', 'AC/DC: Live?'), song('d', ''), song('e', 'Intro')],
         const ExportOptions(),
       );
-      expect(r!.fileNames, ['Intro.wav', 'intro (2).wav', 'AC_DC_ Live_.wav', 'Untitled.wav', 'Intro (3).wav']);
+      expect(r!.fileNames, ['Intro - click.wav', 'intro - click (2).wav', 'AC_DC_ Live_ - click.wav', 'Untitled - click.wav', 'Intro - click (3).wav']);
       expect(unzip(dest.saved.values.single).files.length, 5);
     });
 
     test('one song is saved as an ordinary file, not a zip', () async {
       final r = await exporter.exportMany([song('a', 'Solo')], const ExportOptions());
-      expect(r!.fileName, 'Solo.wav');
+      expect(r!.fileName, 'Solo - click.wav');
       expect(r.count, 1);
-      expect(dest.saved.keys, ['Solo.wav']);
+      expect(dest.saved.keys, ['Solo - click.wav']);
       expect(dest.lastRequest!.mimeType, 'audio/wav');
     });
 
@@ -177,7 +177,7 @@ void main() {
       );
       expect(r!.count, 2);
       expect(r.skipped, ['Empty']);
-      expect(r.fileNames, ['Good.wav', 'Fine.wav']);
+      expect(r.fileNames, ['Good - click.wav', 'Fine - click.wav']);
       await expectLater(exporter.exportMany([const Song(id: 'e', name: 'Empty')], const ExportOptions()),
           throwsA(isA<ExportException>()));
       await expectLater(exporter.exportMany([], const ExportOptions()), throwsA(isA<ExportException>()));
@@ -193,7 +193,7 @@ void main() {
         const ExportOptions(format: ExportFormat.midi, includeClick: false, includeVoice: false, includeCues: false),
       );
       final zip = unzip(dest.saved.values.single);
-      expect(zip.files.map((f) => f.name), ['A.mid', 'B.mid']);
+      expect(zip.files.map((f) => f.name), ['A - click.mid', 'B - click.mid']);
       expect(String.fromCharCodes(zip.files.first.content.sublist(0, 4)), 'MThd', reason: 'a real MIDI file');
       expect(r!.count, 2);
     });
@@ -322,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dest.saved.keys, ['MetronomeX songs.zip']);
       final zip = unzip(dest.saved.values.single);
-      expect(zip.files.map((f) => f.name), ['Blue Monk.wav', 'Warm-up ramp.wav']);
+      expect(zip.files.map((f) => f.name), ['Blue Monk - click.wav', 'Warm-up ramp - click.wav']);
       expect(find.byKey(const Key('batch-done')), findsOneWidget);
       expect(find.textContaining('Saved 2 songs in MetronomeX songs.zip'), findsOneWidget);
     });
@@ -334,7 +334,7 @@ void main() {
       await tester.tap(find.byKey(const Key('batch-export-button')));
       await tester.pumpAndSettle();
       expect(dest.saved, isEmpty);
-      expect(dest.folderSaved.keys, ['Blue Monk.wav', 'Odd meter drill.wav', 'Warm-up ramp.wav']);
+      expect(dest.folderSaved.keys, ['Blue Monk - click.wav', 'Odd meter drill - click.wav', 'Warm-up ramp - click.wav']);
       expect(find.byKey(const Key('batch-done')), findsOneWidget);
       expect(find.textContaining('Saved 3 songs as separate files'), findsOneWidget);
       expect(find.text('/saved/folder'), findsOneWidget);
@@ -364,7 +364,7 @@ void main() {
       expect(find.text('saved as one file'), findsOneWidget);
       await tester.tap(find.byKey(const Key('batch-export-button')));
       await tester.pumpAndSettle();
-      expect(dest.saved.keys, ['Odd meter drill.wav']);
+      expect(dest.saved.keys, ['Odd meter drill - click.wav']);
     });
 
     testWidgets('audio with nothing to include cannot be exported', (tester) async {

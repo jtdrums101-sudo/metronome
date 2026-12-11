@@ -97,7 +97,7 @@ Working and tested:
 - Export several songs at once: "Export songs as audio…" in the menu on the Songs and Playlists
   screens. Choose the songs, choose the settings once (WAV / FLAC / MIDI, bit depth, sample rate,
   stereo or mono, click / voice count / announcements), and every song is rendered with them. Files
-  are named after the songs (repeats become "Intro (2)"); several are saved together in one .zip
+  are named "<song name> - click" (repeats become "Intro - click (2)"); several are saved together in one .zip
   with a single save dialog (on Windows: as separate files in a folder you choose, existing files
   are never overwritten), one song as an ordinary file. The files are built in memory, so the
   total is limited to about 400 MB (the page warns first; FLAC or mono keeps it small).

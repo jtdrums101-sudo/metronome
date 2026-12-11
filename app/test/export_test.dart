@@ -182,9 +182,9 @@ void main() {
       final r = await exporter.export(
           midiSong, const ExportOptions(format: ExportFormat.flac24, sampleRate: 44100, mono: true));
       expect(r, isNotNull);
-      expect(r!.fileName, 'Test song.flac');
-      expect(r.savedTo, '/saved/Test song.flac');
-      expect(dest.saved['Test song.flac']!.length, 1000, reason: 'the bytes the engine wrote');
+      expect(r!.fileName, 'Test song - click.flac');
+      expect(r.savedTo, '/saved/Test song - click.flac');
+      expect(dest.saved['Test song - click.flac']!.length, 1000, reason: 'the bytes the engine wrote');
       expect(dest.lastRequest!.mimeType, 'audio/flac');
       expect(engine.lastExport,
           (format: AudioFileFormat.flac, bits: 24, sampleRate: 44100, channels: 1));
@@ -234,15 +234,23 @@ void main() {
 
     test('MIDI needs no engine', () async {
       final r = await exporter.export(midiSong, const ExportOptions(format: ExportFormat.midi));
-      expect(r!.fileName, 'Test song.mid');
+      expect(r!.fileName, 'Test song - click.mid');
       expect(engine.lastExport, isNull);
-      expect(parseSmf(dest.saved['Test song.mid']!).tracks.length, 2);
+      expect(parseSmf(dest.saved['Test song - click.mid']!).tracks.length, 2);
     });
 
     test('cancelling the save dialog returns null and saves nothing', () async {
       dest.cancel = true;
       expect(await exporter.export(midiSong, const ExportOptions()), isNull);
       expect(dest.saved, isEmpty);
+    });
+
+    test('the default file name is "<song name> - click" with the format\'s extension', () async {
+      await exporter.export(midiSong, const ExportOptions(format: ExportFormat.wav16));
+      expect(dest.saved.keys.single, 'Test song - click.wav');
+      expect(clickStem('Intro'), 'Intro - click');
+      expect(clickStem('AC/DC: Live?'), 'AC_DC_ Live_ - click');
+      expect(clickStem(''), 'Untitled - click');
     });
 
     test('a custom file name is cleaned up', () async {
