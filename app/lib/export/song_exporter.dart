@@ -40,6 +40,7 @@ class BatchExportResult {
     required this.count,
     required this.fileNames,
     this.skipped = const [],
+    this.asFolder = false,
   });
 
   final String savedTo;
@@ -54,6 +55,9 @@ class BatchExportResult {
 
   /// Songs left out because they have no sections.
   final List<String> skipped;
+
+  /// The songs were saved as separate files in the folder [savedTo] (Windows), not as a zip.
+  final bool asFolder;
 }
 
 /// Renders a song (audio via the engine, MIDI directly) and hands it to the
@@ -151,7 +155,9 @@ class SongExporter {
     }
 
     final stems = uniqueStems([for (final s in usable) sanitizeFileName(s.name, fallback: 'Untitled')]);
+    final folderMode = destination.savesToFolder;
     final archive = Archive();
+    final files = <String, Uint8List>{};
     final names = <String>[];
     for (var i = 0; i < usable.length; i++) {
       onProgress?.call(i, usable.length, usable[i].name);
@@ -167,10 +173,33 @@ class SongExporter {
         throw ExportException('Could not render "${usable[i].name}": $e');
       }
       final entry = '${stems[i]}.${options.format.extension}';
-      archive.addFile(ArchiveFile.noCompress(entry, bytes.length, bytes)); // audio does not shrink
+      if (folderMode) {
+        files[entry] = bytes;
+      } else {
+        archive.addFile(ArchiveFile.noCompress(entry, bytes.length, bytes)); // audio does not shrink
+      }
       names.add(entry);
     }
     onProgress?.call(usable.length, usable.length, '');
+    if (folderMode) {
+      // Windows: separate files in a folder, no zip
+      final ({String folder, List<String> names})? saved;
+      try {
+        saved = await destination.saveFolder(files: files, dialogTitle: 'Choose a folder for ${usable.length} songs');
+      } catch (e) {
+        throw ExportException('Could not save the files: $e');
+      }
+      if (saved == null) return null;
+      return BatchExportResult(
+        savedTo: saved.folder,
+        fileName: saved.names.first,
+        bytes: files.values.fold<int>(0, (a, b) => a + b.length),
+        count: usable.length,
+        fileNames: saved.names,
+        skipped: skipped,
+        asFolder: true,
+      );
+    }
     final zip = ZipEncoder().encodeBytes(archive);
     final fileName = '${sanitizeFileName(zipName, fallback: 'songs')}.zip';
     final String? saved;

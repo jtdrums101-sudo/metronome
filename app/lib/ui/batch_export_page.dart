@@ -12,7 +12,7 @@ import 'export_settings.dart';
 
 /// Export several songs in one go: choose the songs, choose the settings once, and every
 /// song is rendered with them and named after itself. Several songs are saved together in
-/// one .zip file (one save dialog); a single song is saved as an ordinary file.
+/// one .zip file (one save dialog), or on Windows as separate files in a folder; a single song is saved as an ordinary file.
 class BatchExportPage extends StatefulWidget {
   const BatchExportPage({
     super.key,
@@ -178,7 +178,11 @@ class _BatchExportPageState extends State<BatchExportPage> {
                               children: [
                                 Text(summary, key: const Key('batch-summary'), style: t.textTheme.titleSmall),
                                 Text(
-                                  chosen.length > 1 ? 'saved together as one .zip' : 'saved as one file',
+                                  chosen.length > 1
+                                      ? (widget.exporter.destination.savesToFolder
+                                          ? 'saved as separate files in a folder you choose'
+                                          : 'saved together as one .zip')
+                                      : 'saved as one file',
                                   style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                                 ),
                               ],
@@ -258,7 +262,9 @@ class _BatchExportPageState extends State<BatchExportPage> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Each file is named after its song. Several songs are saved together in one .zip file.',
+              widget.exporter.destination.savesToFolder
+                  ? 'Each file is named after its song. Several songs are saved as separate files in a folder you choose.'
+                  : 'Each file is named after its song. Several songs are saved together in one .zip file.',
               key: const Key('batch-naming-note'),
               style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
@@ -316,7 +322,9 @@ class _BatchExportPageState extends State<BatchExportPage> {
                             Text(
                               _result!.count == 1
                                   ? 'Saved ${_result!.fileName} (${formatBytes(_result!.bytes)})'
-                                  : 'Saved ${_result!.count} songs in ${_result!.fileName} (${formatBytes(_result!.bytes)})',
+                                  : _result!.asFolder
+                                      ? 'Saved ${_result!.count} songs as separate files (${formatBytes(_result!.bytes)})'
+                                      : 'Saved ${_result!.count} songs in ${_result!.fileName} (${formatBytes(_result!.bytes)})',
                               style: t.textTheme.titleSmall,
                             ),
                             const SizedBox(height: 2),

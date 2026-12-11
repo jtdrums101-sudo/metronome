@@ -13,6 +13,7 @@ import 'keyboard.dart';
 import 'section_form.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
+import 'select_all_on_focus.dart';
 
 /// Edit one song: name, repeat, and an ordered list of sections.
 class SongEditorPage extends StatefulWidget {
@@ -155,7 +156,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextFormField(
+            SelectAllOnFocus(child: TextFormField(
               key: const Key('section-name'),
               initialValue: _readSection(idx).name,
               onTapOutside: closeKeyboard,
@@ -163,7 +164,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
               onFieldSubmitted: closeKeyboard,
               onChanged: (v) => _updateSection(idx, _readSection(idx).copyWith(name: v)),
               decoration: const InputDecoration(labelText: 'Name', hintText: 'For example Verse'),
-            ),
+            )),
             const SizedBox(height: 8),
             SectionForm(
               index: idx,
@@ -268,7 +269,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
             ],
           ),
           const SizedBox(height: 12),
-          TextFormField(
+          SelectAllOnFocus(child: TextFormField(
             key: Key('section-name-$idx'),
             initialValue: section.name,
             onTapOutside: closeKeyboard,
@@ -276,7 +277,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
             onFieldSubmitted: closeKeyboard,
             onChanged: (v) => _updateSection(_keys.indexOf(key), _readSection(_keys.indexOf(key)).copyWith(name: v)),
             decoration: const InputDecoration(labelText: 'Name', hintText: 'For example Verse'),
-          ),
+          )),
           const SizedBox(height: 8),
           SectionForm(
             index: idx,
@@ -373,7 +374,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
                       form: open
                           ? Column(
                               children: [
-                                TextFormField(
+                                SelectAllOnFocus(child: TextFormField(
                                   key: Key('section-name-$i'),
                                   initialValue: song.sections[i].name,
                                   onTapOutside: closeKeyboard,
@@ -382,7 +383,7 @@ class _SongEditorPageState extends State<SongEditorPage> {
                                   onChanged: (v) => _updateSection(i, _readSection(i).copyWith(name: v)),
                                   decoration: const InputDecoration(
                                       labelText: 'Name', hintText: 'For example Verse'),
-                                ),
+                                )),
                                 const SizedBox(height: 4),
                                 SectionForm(
                                   index: i,
@@ -504,7 +505,7 @@ class _Header extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: SelectAllOnFocus(child: TextField(
                 key: const Key('song-name'),
                 controller: nameController,
                 onTapOutside: closeKeyboard,
@@ -513,7 +514,7 @@ class _Header extends StatelessWidget {
                 onChanged: onName,
                 style: t.textTheme.headlineSmall,
                 decoration: const InputDecoration(labelText: 'Song name'),
-              ),
+              )),
             ),
             ...actions,
           ],

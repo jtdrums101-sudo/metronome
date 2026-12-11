@@ -9,6 +9,7 @@ import 'breakpoints.dart';
 import 'keyboard.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
+import 'select_all_on_focus.dart';
 
 /// Make a song by typing its structure, for example `Intro 4, Verse 16, Chorus 16`.
 /// A live preview shows what will be created; "Create song" saves it and the caller opens
@@ -183,14 +184,14 @@ class _SongTextPageState extends State<SongTextPage> {
         (padding) => ListView(
           padding: padding,
           children: [
-            TextField(
+            SelectAllOnFocus(child: TextField(
               key: const Key('type-name'),
               controller: _name,
               onChanged: (_) => setState(() {}),
               onTapOutside: closeKeyboard,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: 'Song name'),
-            ),
+            )),
             const SizedBox(height: 16),
             TextField(
               key: const Key('song-text'),

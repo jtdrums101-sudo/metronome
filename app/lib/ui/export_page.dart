@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import 'breakpoints.dart';
 import 'export_settings.dart';
 import 'keyboard.dart';
+import 'select_all_on_focus.dart';
 
 /// Export a song as an audio file (WAV / FLAC) or a MIDI click track.
 class ExportPage extends StatefulWidget {
@@ -168,7 +169,7 @@ class _ExportPageState extends State<ExportPage> {
                     : 'No section in this song has a voice cue yet',
               ),
               const SizedBox(height: 20),
-              TextField(
+              SelectAllOnFocus(child: TextField(
                 key: const Key('file-name'),
                 controller: _name,
                 onTapOutside: closeKeyboard,
@@ -182,7 +183,7 @@ class _ExportPageState extends State<ExportPage> {
                   labelText: 'File name',
                   suffixText: '.${o.format.extension}',
                 ),
-              ),
+              )),
               if (size != null && size > 100 * 1024 * 1024)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),

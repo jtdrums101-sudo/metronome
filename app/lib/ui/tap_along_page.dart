@@ -14,6 +14,7 @@ import 'hold_repeat_button.dart';
 import 'keyboard.dart';
 import 'number_dialog.dart';
 import 'section_strip.dart';
+import 'select_all_on_focus.dart';
 
 enum _Step { tempo, listen, result }
 
@@ -459,14 +460,14 @@ class _TapAlongPageState extends State<TapAlongPage> {
     final song = Song(id: 'result', name: _name.text, sections: sections);
     final colors = sectionColorIndexes(sections);
     return [
-      TextField(
+      SelectAllOnFocus(child: TextField(
         key: const Key('tap-name'),
         controller: _name,
         onTapOutside: closeKeyboard,
         textInputAction: TextInputAction.done,
         onSubmitted: closeKeyboard,
         decoration: const InputDecoration(labelText: 'Song name'),
-      ),
+      )),
       const SizedBox(height: 16),
       SectionStrip(song: song, height: 16),
       const SizedBox(height: 8),

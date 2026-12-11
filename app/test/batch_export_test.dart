@@ -75,6 +75,66 @@ void main() {
       expect(engine.song.length, 1, reason: 'the live metronome is put back');
     });
 
+    test('on Windows (folder mode) several songs are saved as separate files, no zip', () async {
+      dest.folderMode = true;
+      final r = await exporter.exportMany(
+        [song('a', 'Blue Monk'), song('b', 'Odd meter'), song('c', 'Blue Monk')],
+        const ExportOptions(format: ExportFormat.wav24, includeClick: true, includeVoice: false, includeCues: false),
+      );
+      expect(r, isNotNull);
+      expect(r!.asFolder, isTrue);
+      expect(r.savedTo, '/saved/folder');
+      expect(r.count, 3);
+      expect(r.fileNames, ['Blue Monk.wav', 'Odd meter.wav', 'Blue Monk (2).wav']);
+      expect(dest.folderSaved.keys, ['Blue Monk.wav', 'Odd meter.wav', 'Blue Monk (2).wav']);
+      expect(dest.saved, isEmpty, reason: 'nothing was zipped');
+      for (final b in dest.folderSaved.values) {
+        expect(b.length, 1000);
+      }
+      expect(r.bytes, 3000);
+    });
+
+    test('folder mode: cancelling the folder dialog saves nothing; a failure is explained', () async {
+      dest.folderMode = true;
+      dest.cancel = true;
+      expect(await exporter.exportMany([song('a', 'A'), song('b', 'B')], const ExportOptions()), isNull);
+      expect(dest.folderSaved, isEmpty);
+      dest.cancel = false;
+      dest.failWith = 'disk full';
+      await expectLater(
+          exporter.exportMany([song('a', 'A'), song('b', 'B')], const ExportOptions()),
+          throwsA(isA<ExportException>().having((e) => e.message, 'message', contains('disk full'))));
+    });
+
+    test('folder mode: one song is still an ordinary single-file save', () async {
+      dest.folderMode = true;
+      final r = await exporter.exportMany([song('a', 'Solo')], const ExportOptions());
+      expect(r!.asFolder, isFalse);
+      expect(dest.saved.keys.single, startsWith('Solo.'));
+      expect(dest.folderSaved, isEmpty);
+    });
+
+    test('freeName never overwrites: a number is added to the end of the name', () {
+      final taken = {'a.wav', 'a (2).wav', 'b'};
+      expect(freeName('c.wav', taken.contains), 'c.wav');
+      expect(freeName('a.wav', taken.contains), 'a (3).wav');
+      expect(freeName('b', taken.contains), 'b (2)');
+    });
+
+    test('freeName on a real folder keeps the files already there', () async {
+      final dir = Directory.systemTemp.createTempSync('folder_write');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      File('${dir.path}${Platform.pathSeparator}A.wav').writeAsStringSync('old');
+      final written = <String>[];
+      for (final n in ['A.wav', 'B.wav']) {
+        final name = freeName(n, (x) => File('${dir.path}${Platform.pathSeparator}$x').existsSync());
+        File('${dir.path}${Platform.pathSeparator}$name').writeAsStringSync('new');
+        written.add(name);
+      }
+      expect(written, ['A (2).wav', 'B.wav']);
+      expect(File('${dir.path}${Platform.pathSeparator}A.wav').readAsStringSync(), 'old');
+    });
+
     test('every song really is rendered with the same options', () async {
       final seen = <String>[];
       // watch what the engine is asked to render for each song
@@ -202,11 +262,12 @@ void main() {
       WidgetTester tester, {
       Size size = const Size(800, 2400),
       String tab = 'Songs',
+      bool folderMode = false,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      final dest = MemoryDestination();
+      final dest = MemoryDestination()..folderMode = folderMode;
       final tmp = Directory.systemTemp.createTempSync('batch_ui');
       addTearDown(() => tmp.deleteSync(recursive: true));
       await tester.pumpWidget(MetronomeApp(
@@ -264,6 +325,19 @@ void main() {
       expect(zip.files.map((f) => f.name), ['Blue Monk.wav', 'Warm-up ramp.wav']);
       expect(find.byKey(const Key('batch-done')), findsOneWidget);
       expect(find.textContaining('Saved 2 songs in MetronomeX songs.zip'), findsOneWidget);
+    });
+
+    testWidgets('on Windows the page says separate files, and the result names the folder', (tester) async {
+      final dest = await open(tester, folderMode: true);
+      expect(find.textContaining('separate files in a folder'), findsWidgets);
+      expect(find.textContaining('.zip'), findsNothing);
+      await tester.tap(find.byKey(const Key('batch-export-button')));
+      await tester.pumpAndSettle();
+      expect(dest.saved, isEmpty);
+      expect(dest.folderSaved.keys, ['Blue Monk.wav', 'Odd meter drill.wav', 'Warm-up ramp.wav']);
+      expect(find.byKey(const Key('batch-done')), findsOneWidget);
+      expect(find.textContaining('Saved 3 songs as separate files'), findsOneWidget);
+      expect(find.text('/saved/folder'), findsOneWidget);
     });
 
     testWidgets('select none disables Export; select all brings everything back', (tester) async {

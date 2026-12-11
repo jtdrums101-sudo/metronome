@@ -11,6 +11,7 @@ import 'meter_picker.dart';
 import 'settings_sheet.dart';
 import 'voice_settings.dart';
 import 'tempo_dial.dart';
+import 'select_all_on_focus.dart';
 
 Future<void> editTempo(
   BuildContext context,
@@ -23,7 +24,7 @@ Future<void> editTempo(
       onConfirm: () => Navigator.pop(ctx, int.tryParse(text.text)),
       child: AlertDialog(
       title: const Text('Set tempo'),
-      content: TextField(
+      content: SelectAllOnFocus(child: TextField(
         controller: text,
         autofocus: true,
         keyboardType: TextInputType.number,
@@ -33,7 +34,7 @@ Future<void> editTempo(
           helperText: '$minBpm – $maxBpm',
         ),
         onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v)),
-      ),
+      )),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),

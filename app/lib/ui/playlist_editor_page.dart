@@ -12,6 +12,7 @@ import 'enter_confirms.dart';
 import 'keyboard.dart';
 import 'section_strip.dart';
 import 'settings_sheet.dart';
+import 'select_all_on_focus.dart';
 
 /// Edit one playlist (name, songs in order, pause) and play it.
 class PlaylistEditorPage extends StatefulWidget {
@@ -342,7 +343,7 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: SelectAllOnFocus(child: TextField(
                         key: const Key('playlist-name'),
                         controller: _name,
                         onTapOutside: closeKeyboard,
@@ -350,7 +351,7 @@ class _PlaylistEditorPageState extends State<PlaylistEditorPage> {
                         onSubmitted: closeKeyboard,
                         onChanged: (v) => _set(p.copyWith(name: v)),
                         decoration: const InputDecoration(labelText: 'Name'),
-                      ),
+                      )),
                     ),
                     if (widget.embedded)
                       IconButton(

@@ -98,7 +98,8 @@ Working and tested:
   screens. Choose the songs, choose the settings once (WAV / FLAC / MIDI, bit depth, sample rate,
   stereo or mono, click / voice count / announcements), and every song is rendered with them. Files
   are named after the songs (repeats become "Intro (2)"); several are saved together in one .zip
-  with a single save dialog, one song as an ordinary file. The zip is built in memory, so the
+  with a single save dialog (on Windows: as separate files in a folder you choose, existing files
+  are never overwritten), one song as an ordinary file. The files are built in memory, so the
   total is limited to about 400 MB (the page warns first; FLAC or mono keeps it small).
 - Background: a maroon-black gradient with a soft red glow, faint dial rings and a faded metronome
   (`app/lib/ui/app_backdrop.dart`), one static layer behind every screen; cards are slightly see-through.
