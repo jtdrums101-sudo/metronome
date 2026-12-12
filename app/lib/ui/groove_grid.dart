@@ -4,16 +4,11 @@ import '../drums/drum.dart';
 import '../drums/groove.dart';
 import '../theme/app_theme.dart';
 
-/// The next strength when a step is tapped: off, normal, loud, soft, then off again.
-int nextHit(int v) => switch (v) {
-      hitOff => hitNormal,
-      hitNormal => hitLoud,
-      hitLoud => hitSoft,
-      _ => hitOff,
-    };
+/// What a tap does to a step: on becomes off, off becomes on. (A built-in groove's accents and
+/// ghost notes still play as written until you tap that step.)
+int nextHit(int v) => v == hitOff ? hitNormal : hitOff;
 
-/// A drum step grid: one row per drum, one cell per step. Tap a cell to cycle off, normal,
-/// loud and soft. Beats are marked above the grid; [playingStep] lights the current column.
+/// A drum step grid: one row per drum, one cell per step. Tap a cell to switch it on or off. Beats are marked above the grid; [playingStep] lights the current column.
 class GrooveGrid extends StatefulWidget {
   const GrooveGrid({
     super.key,

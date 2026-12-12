@@ -137,9 +137,7 @@ void main() {
       expect(r.grooves.byId('rock-basic')!.hit(Drum.snare, 6), 0, reason: 'the built-in is untouched');
       expect(find.text('Rock - basic (mine)'), findsOneWidget);
       expect(r.engine.drumPreviews.last, (drum: Drum.snare, strength: 2), reason: 'you hear the step you switch on');
-      await tapKey(tester, 'cell-snare-6'); // normal -> loud
-      await tapKey(tester, 'cell-snare-6'); // loud -> soft
-      await tapKey(tester, 'cell-snare-6'); // soft -> off
+      await tapKey(tester, 'cell-snare-6'); // on -> off
       expect(r.grooves.userGrooves.single.hit(Drum.snare, 6), 0);
       expect(r.grooves.userGrooves, hasLength(1), reason: 'further edits change the same copy');
       expect((await r.jam.load())!.sections.single.groove, r.grooves.userGrooves.single.id);

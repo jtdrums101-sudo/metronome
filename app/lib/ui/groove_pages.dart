@@ -244,7 +244,7 @@ class _GrooveEditorPageState extends State<GrooveEditorPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Tap a step: normal, loud, soft, off. A groove longer than the bar is cut at the bar end; '
+            'Tap a step to switch it on or off. A groove longer than the bar is cut at the bar end; '
             'a shorter one repeats.',
             style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
