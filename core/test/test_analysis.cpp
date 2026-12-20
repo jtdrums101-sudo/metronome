@@ -222,6 +222,56 @@ static void test_features() {
   CHECK(a / na > 3.0 * (b / nb), "loud %.4f vs quiet %.4f", a / na, b / nb);
 }
 
+
+// ---------------------------------------------------------------- awkward click sounds
+// A click that rings: the click itself, then fainter hits after it (a woodblock's tail, a
+// double knock). Only the click is a tick.
+static std::vector<float> ringingClicks(const std::vector<double>& beats, double total, bool accentLoud,
+                                        double regular, double secondHit, double ringAt1, double ringAt2) {
+  std::vector<float> x(size_t(total * R), 0.f);
+  const double PI = 3.14159265358979;
+  auto burst = [&](double t, double amp, double freq) {
+    const long s0 = long(t * R);
+    for (int i = 0; i < 900; ++i) { const long k = s0 + i; if (k >= 0 && k < long(x.size())) x[size_t(k)] += float(amp * std::sin(2 * PI * freq * i / R) * std::exp(-i / 160.0)); }
+  };
+  for (size_t b = 0; b < beats.size(); ++b) {
+    const bool acc = accentLoud && b % 4 == 0;
+    const double amp = acc ? 1.0 : regular;
+    burst(beats[b], amp, acc ? 1500.0 : 1100.0);
+    if (secondHit > 0) burst(beats[b] + 0.030, amp * secondHit, 900.0);   // double knock, 30 ms later
+    if (ringAt1 > 0) burst(beats[b] + 0.110, amp * ringAt1, 700.0);       // tail
+    if (ringAt2 > 0) burst(beats[b] + 0.170, amp * ringAt2, 600.0);
+  }
+  return x;
+}
+
+static void test_awkward_clicks() {
+  std::printf("analysis: ringing, double-knock and quiet clicks\n");
+  struct Tempo { double bpm; int beats; };
+  std::vector<double> truth;
+  double now = 1.0;
+  for (const Tempo& t : {Tempo{120, 32}, Tempo{140, 32}, Tempo{160, 32}, Tempo{123, 32}}) {
+    for (int k = 0; k < t.beats; ++k) { truth.push_back(now); now += 60.0 / t.bpm; }
+  }
+  const double total = now + 1;
+  struct Case { const char* name; bool accent; double regular, second, r1, r2; } cases[] = {
+      {"a faint ring 110 ms and 170 ms after", true, 0.7, 0, 0.15, 0.08},
+      {"a double knock 30 ms later at 70%", true, 0.6, 0.7, 0.1, 0},
+      {"a double knock where the second hit is louder", true, 0.6, 1.3, 0, 0},
+      {"regular ticks at 8% next to a loud accent", true, 0.08, 0, 0, 0},
+      {"a slow chain of fading hits", true, 0.7, 0.5, 0.35, 0.17},
+  };
+  for (const Case& c : cases) {
+    const auto a = detectClickTicks(ringingClicks(truth, total, c.accent, c.regular, c.second, c.r1, c.r2), R);
+    CHECK(a.time.size() == truth.size(), "%s: found %zu ticks, expected %zu", c.name, a.time.size(), truth.size());
+    if (a.time.size() == truth.size()) {
+      double worst = 0;
+      for (size_t k = 0; k < truth.size(); ++k) worst = std::max(worst, std::fabs(a.time[k] - truth[k]));
+      CHECK(worst < 0.0045, "%s: worst timing error %.1f ms", c.name, worst * 1000);
+    }
+  }
+}
+
 static void test_files() {
   std::printf("analysis: real files (decoders)\n");
   const auto truth = rampBeats(118, 142, 60, 59.0);
@@ -376,6 +426,7 @@ void run_analysis_tests(int* checks, int* failures) {
   test_mix_tracking();
   test_mix_busy();
   test_features();
+  test_awkward_clicks();
   test_files();
   test_stress();
 }

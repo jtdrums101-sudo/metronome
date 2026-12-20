@@ -134,6 +134,39 @@ void main() {
     });
   });
 
+  group('Steady: one fixed tempo for a live song', () {
+    test('a band wandering 134 to 148 around 140 gives one section at about 140', () {
+      final rnd = math.Random(14);
+      final t = <double>[];
+      var now = 1.0;
+      var bpm = 140.0;
+      for (var k = 0; k < 4 * 90; k++) {
+        t.add(now);
+        bpm += (140 - bpm) * 0.08 + (rnd.nextDouble() - 0.5) * 5; // wanders, pulled back to 140
+        now += 60 / bpm.clamp(128.0, 152.0);
+      }
+      final p = buildPlan(asAnalysis(t), mode: AnalysisMode.mix, options: const PlanOptions(steady: true));
+      expect(p.sections.length, 1);
+      expect(p.sections.single.bpmStart, p.sections.single.bpmEnd);
+      expect(p.sections.single.bpmStart, closeTo(140, 3));
+    });
+
+    test('a steady click track stays one section at its tempo', () {
+      final t = beatsFrom((x) => 100.0, 100);
+      final p = buildPlan(asAnalysis(t), options: const PlanOptions(steady: true));
+      expect(p.sections.length, 1);
+      expect(p.sections.single.bpmStart, closeTo(100, 0.1));
+    });
+
+    test('a ramp is flattened to its average, not followed', () {
+      final t = beatsFrom((x) => 100 + 30 * math.min(1, x / 100), 120);
+      final p = buildPlan(asAnalysis(t), options: const PlanOptions(steady: true));
+      expect(p.sections.length, 1);
+      expect(p.sections.single.bpmStart, p.sections.single.bpmEnd);
+      expect(p.sections.single.bpmStart, inInclusiveRange(105, 130));
+    });
+  });
+
   group('audio file to plan through the real core', () {
     final lib = _libPath();
     final skip = lib == null ? 'core library not built (run core/build.sh)' : false;

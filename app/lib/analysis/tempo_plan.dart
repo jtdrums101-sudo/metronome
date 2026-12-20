@@ -15,6 +15,7 @@ class PlanOptions {
     this.downbeatShift = 0,
     this.driftMs,
     this.minSectionBars = 1,
+    this.steady = false,
   });
 
   /// Beats in a bar; null = work it out from the accents (falls back to 4).
@@ -38,6 +39,10 @@ class PlanOptions {
   /// least four bars).
   final int minSectionBars;
 
+  /// One fixed tempo for each section, however the beats wander (a live band at "about 140"):
+  /// no glides and no splits for tempo drift. Sections found from the sound still split.
+  final bool steady;
+
   PlanOptions copyWith({
     int? beatsPerBar,
     bool autoBeatsPerBar = false,
@@ -46,6 +51,7 @@ class PlanOptions {
     int? downbeatShift,
     double? driftMs,
     int? minSectionBars,
+    bool? steady,
   }) =>
       PlanOptions(
         beatsPerBar: autoBeatsPerBar ? null : (beatsPerBar ?? this.beatsPerBar),
@@ -54,6 +60,7 @@ class PlanOptions {
         downbeatShift: downbeatShift ?? this.downbeatShift,
         driftMs: driftMs ?? this.driftMs,
         minSectionBars: minSectionBars ?? this.minSectionBars,
+        steady: steady ?? this.steady,
       );
 }
 
@@ -190,6 +197,9 @@ class TempoPlan {
   if (strengths.length < 16) return null;
   final results = <int, ({double contrast, int phase})>{};
   for (var p = 2; p <= 12; p++) {
+    // a bar length only counts if it repeats: with a few ticks, any long "bar" can pick out
+    // its two loudest ticks (a count-in, say) and look strongly accented
+    if (strengths.length ~/ p < 4) continue;
     var bestC = -1.0;
     var bestPhase = 0;
     for (var ph = 0; ph < p; ph++) {
@@ -212,11 +222,13 @@ class TempoPlan {
     }
     results[p] = (contrast: bestC, phase: bestPhase);
   }
+  if (results.isEmpty) return null;
   final best = results.values.map((r) => r.contrast).reduce(math.max);
   if (best < 0.15) return null;
   // the shortest bar that explains the accents (an 8-beat pattern also "explains" a 4-beat one)
   for (var p = 2; p <= 12; p++) {
-    if (results[p]!.contrast >= 0.85 * best) return (beats: p, phase: results[p]!.phase);
+    final r = results[p];
+    if (r != null && r.contrast >= 0.85 * best) return (beats: p, phase: r.phase);
   }
   return null;
 }
@@ -305,8 +317,12 @@ double? _solveStart(double r, int n, double target) {
 }
 
 /// The best straight-line tempo for the [n] beats from beat [i0]: it ends on the audio's own beat.
-_Fit _fitSection(_Beats b, int i0, int n) {
+_Fit _fitSection(_Beats b, int i0, int n, {bool flat = false}) {
   final target = b.at(i0 + n) - b.at(i0);
+  if (flat && n >= 1 && target > 0) {
+    final f = _solveStart(0, n, target);
+    if (f != null) return _Fit(f, f, _deviation(b, i0, n, f, 0).max);
+  }
   if (n < 2 || target <= 0) return _Fit(60.0 * n / math.max(target, 1e-3), 60.0 * n / math.max(target, 1e-3), 0);
   final h = n ~/ 2;
   final bpmA = 60.0 * h / (b.at(i0 + h) - b.at(i0));
@@ -345,19 +361,19 @@ _Fit _fitSection(_Beats b, int i0, int n) {
     s = 60.0 * n / target;
   }
   // a straight-through tempo when a glide would not be any better
-  final flat = _solveStart(0, n, target);
-  if (flat != null) {
-    final df = _deviation(b, i0, n, flat, 0);
+  final straight = _solveStart(0, n, target);
+  if (straight != null) {
+    final df = _deviation(b, i0, n, straight, 0);
     final dg = _deviation(b, i0, n, s, r);
-    if (df.max <= dg.max + 0.002 || r.abs() < 0.15) return _Fit(flat, flat, df.max);
+    if (df.max <= dg.max + 0.002 || r.abs() < 0.15) return _Fit(straight, straight, df.max);
   }
   return _Fit(s, s + r, _deviation(b, i0, n, s, r).max);
 }
 
 /// Cuts the bars into the fewest sections whose beats stay within [tol] seconds of the audio.
 /// [forced] are cuts that must stay (where the sound changes).
-List<int> _segment(_Beats b, int lead, int per, int bars, List<int> forced, double tol, int minBars) {
-  _Fit fit(int a, int z) => _fitSection(b, lead + a * per, (z - a) * per);
+List<int> _segment(_Beats b, int lead, int per, int bars, List<int> forced, double tol, int minBars, {bool flat = false}) {
+  _Fit fit(int a, int z) => _fitSection(b, lead + a * per, (z - a) * per, flat: flat);
   final edges = [0, ...forced, bars];
   final cuts = <int>[];
   for (var e = 0; e + 1 < edges.length; e++) {
@@ -539,14 +555,14 @@ TempoPlan buildPlan(
       }
     }
   }
-  final cutList = _segment(beatsList, lead, per, bars, forced, tol, minBars);
+  final cutList = _segment(beatsList, lead, per, bars, forced, options.steady ? 1e6 : tol, minBars, flat: options.steady);
   final edges = [0, ...cutList, bars];
   final sections = <PlanSection>[];
   // stored to 3 decimals: rounding must not add error that the drift figure leaves out
   double r2(double v) => (v * 1000).round() / 1000;
   for (var i = 0; i + 1 < edges.length; i++) {
     final a0 = edges[i], b0 = edges[i + 1];
-    final f0 = _fitSection(beatsList, lead + a0 * per, (b0 - a0) * per);
+    final f0 = _fitSection(beatsList, lead + a0 * per, (b0 - a0) * per, flat: options.steady);
     final start = r2(f0.start), end = r2(f0.end);
     final real = _deviation(rawBeats, lead + a0 * per, (b0 - a0) * per, start, end - start).max;
     sections.add(PlanSection(

@@ -232,6 +232,17 @@ void main() {
     expect(sections(), greaterThanOrEqualTo(1));
   });
 
+  testWidgets('Steady makes every section one fixed tempo', (tester) async {
+    await pump(tester, analyzer: FakeAudioAnalyzer(result: ramp()));
+    await openPage(tester);
+    await analyse(tester);
+    expect(find.textContaining('118 → 142'), findsWidgets);
+    await tester.tap(find.descendant(of: find.byKey(const Key('audio-detail')), matching: find.text('Steady')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('→'), findsNothing, reason: 'no glides in Steady');
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [const Size(360, 640), const Size(1100, 800)]) {
     testWidgets('fits $size with big text', (tester) async {
       await pump(tester, size: size);

@@ -72,7 +72,7 @@ class FfiAudioAnalyzer implements AudioAnalyzer {
     if (r.error == 2) {
       throw AnalysisException(mode == AnalysisMode.click
           ? "Couldn't find any clicks in this file. Is it the click track on its own?"
-          : "Couldn't find a beat in this file.");
+          : "Couldn't find a steady beat in this file. A full mix needs at least about 8 seconds of music with a clear beat.");
     }
     return BeatAnalysis(
       duration: r.duration,

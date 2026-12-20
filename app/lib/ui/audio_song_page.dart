@@ -59,6 +59,18 @@ class _AudioSongPageState extends State<AudioSongPage> {
     AnalysisMode.click: [12, 40, 120],
     AnalysisMode.mix: [45, 120, 250],
   };
+
+  /// The Detail level shown as selected: 0-2 follow the tempo more or less closely, 3 = Steady.
+  int _detailLevel() {
+    if (_options.steady) return 3;
+    final levels = _detailMs[_mode]!;
+    final v = _options.driftMs ?? levels[0];
+    var best = 0;
+    for (var i = 1; i < levels.length; i++) {
+      if ((levels[i] - v).abs() < (levels[best] - v).abs()) best = i;
+    }
+    return best;
+  }
   TempoPlan? _plan;
   final Map<int, String> _names = {};
   final TextEditingController _name = TextEditingController();
@@ -129,7 +141,7 @@ class _AudioSongPageState extends State<AudioSongPage> {
       if (_name.text.isEmpty) _name.text = _baseName(path);
       _replan();
       if (_plan!.sections.isEmpty) {
-        _error = "Found ${beats.times.length} beats, which isn't enough to make a song. Try a longer recording.";
+        _error = "Found ${beats.times.length} beats, which isn't enough to make a song (it needs at least two bars). Try a longer recording.";
         _beats = null;
         _plan = null;
       }
@@ -476,19 +488,12 @@ class _AudioSongPageState extends State<AudioSongPage> {
                 ButtonSegment(value: 0, label: Text('Exact')),
                 ButtonSegment(value: 1, label: Text('Balanced')),
                 ButtonSegment(value: 2, label: Text('Simple')),
+                ButtonSegment(value: 3, label: Text('Steady')),
               ],
-              selected: {
-                () {
-                  final levels = _detailMs[_mode]!;
-                  final v = _options.driftMs ?? levels[0];
-                  var best = 0;
-                  for (var i = 1; i < levels.length; i++) {
-                    if ((levels[i] - v).abs() < (levels[best] - v).abs()) best = i;
-                  }
-                  return best;
-                }()
-              },
-              onSelectionChanged: (s) => _setOptions(_options.copyWith(driftMs: _detailMs[_mode]![s.first])),
+              selected: {_detailLevel()},
+              onSelectionChanged: (s) => _setOptions(s.first == 3
+                  ? _options.copyWith(steady: true)
+                  : _options.copyWith(steady: false, driftMs: _detailMs[_mode]![s.first])),
             ),
           ),
           row(

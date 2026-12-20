@@ -214,4 +214,15 @@ void main() {
       expect(p.sections.fold<int>(0, (n, s) => n + s.bars), 48);
     });
   });
+
+  group('bar length on short data', () {
+    test('a count-in that sounds different does not make a long bar', () {
+      // 5 bars of 4: the first bar (a count-in) is louder on every beat
+      final s = <double>[for (var i = 0; i < 20; i++) i < 4 ? 1.0 : (i % 4 == 0 ? 0.9 : 0.55)];
+      expect(detectBar(s)?.beats ?? 4, 4);
+    });
+    test('too few ticks to know the bar returns nothing rather than a guess', () {
+      expect(detectBar([for (var i = 0; i < 15; i++) 0.5]), isNull);
+    });
+  });
 }
