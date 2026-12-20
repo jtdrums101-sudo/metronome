@@ -226,7 +226,11 @@ static void test_files() {
   std::printf("analysis: real files (decoders)\n");
   const auto truth = rampBeats(118, 142, 60, 59.0);
   const auto x = clickTrack(truth, 60, 4, 0.003f);
-  const std::string dir = std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp";
+  // the platform's temp folder (Windows has no /tmp); the working folder as a last resort
+  std::string dir = ".";
+  for (const char* var : {"TMPDIR", "TEMP", "TMP"}) {
+    if (const char* v = std::getenv(var)) { if (*v) { dir = v; break; } }
+  }
   struct F { std::string name; int bits; bool flac; int channels; int rate; } files[] = {
       {"a16.wav", 16, false, 1, 44100}, {"a24.wav", 24, false, 2, 48000}, {"a.flac", 16, true, 1, 44100}, {"b.flac", 24, true, 2, 44100}};
   for (auto& f : files) {
