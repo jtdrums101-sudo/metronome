@@ -204,6 +204,23 @@ METRO_API MetroAudio* metro_audio_open(MetroEngine* e, int32_t sampleRate); /* N
 METRO_API void metro_audio_close(MetroAudio* a);
 METRO_API int32_t metro_audio_latency_ms(MetroAudio* a);
 
+/* ---- audio analysis: find the beats in a WAV, FLAC or MP3 file.
+ * mode 0 = a click track on its own (exact), 1 = a full mix (beat tracking, best effort).
+ * Returns NULL on failure with *error set to 1 (can't read the file) or 2 (no beats found). */
+typedef struct MetroAnalysis MetroAnalysis;
+METRO_API MetroAnalysis* metro_analyze_beats(const char* utf8Path, int32_t mode, int32_t* error);
+METRO_API int32_t metro_analysis_count(const MetroAnalysis* a);
+METRO_API double metro_analysis_duration(const MetroAnalysis* a);
+METRO_API float metro_analysis_confidence(const MetroAnalysis* a);
+/* Copies up to cap beats: times in seconds and onset strengths (0..1). Returns how many. */
+METRO_API int32_t metro_analysis_copy(const MetroAnalysis* a, double* times, float* strengths,
+                                      int32_t cap);
+METRO_API void metro_analysis_free(MetroAnalysis* a);
+/* Loudness and brightness of the audio from each beat to the next, for finding where a song
+ * changes. Fills loud[n] and bright[n]; returns 0 on success, 1 if the file can't be read. */
+METRO_API int32_t metro_analyze_features(const char* utf8Path, const double* beatTimes,
+                                         int32_t n, float* loud, float* bright);
+
 #ifdef __cplusplus
 }
 #endif

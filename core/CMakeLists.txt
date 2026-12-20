@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(CORE_SOURCES src/engine.cpp src/sounds.cpp src/wav.cpp src/flac.cpp src/tuner.cpp src/audio_out.cpp)
+set(CORE_SOURCES src/engine.cpp src/sounds.cpp src/wav.cpp src/flac.cpp src/tuner.cpp src/analysis.cpp src/analysis_api.cpp src/audio_out.cpp)
 
 add_library(metronome_core SHARED ${CORE_SOURCES})
 target_include_directories(metronome_core PUBLIC include)
@@ -20,12 +20,12 @@ endif()
 
 # Host-only test tools (skipped when cross-compiling for Android).
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
-  add_executable(core_tests test/test_main.cpp src/engine.cpp src/sounds.cpp src/wav.cpp src/flac.cpp src/tuner.cpp)
+  add_executable(core_tests test/test_main.cpp test/test_analysis.cpp src/engine.cpp src/sounds.cpp src/wav.cpp src/flac.cpp src/tuner.cpp src/analysis.cpp src/analysis_api.cpp src/audio_out.cpp)
   target_include_directories(core_tests PRIVATE include)
   if(WIN32)
     target_compile_definitions(core_tests PRIVATE NOMINMAX)
   elseif(UNIX)
-    target_link_libraries(core_tests PRIVATE pthread m)
+    target_link_libraries(core_tests PRIVATE pthread dl m)
   endif()
   add_executable(play_demo test/play_demo.cpp)
   target_link_libraries(play_demo PRIVATE metronome_core)

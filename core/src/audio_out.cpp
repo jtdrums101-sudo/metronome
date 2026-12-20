@@ -1,6 +1,5 @@
 // Live audio output via miniaudio (WASAPI on Windows, AAudio/OpenSL on Android,
 // CoreAudio on macOS). The device callback just pulls from metro_render().
-#define MA_NO_DECODING
 #define MA_NO_ENCODING
 #define MA_NO_GENERATION
 #define MA_NO_ENGINE
@@ -9,6 +8,7 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "../third_party/miniaudio/miniaudio.h"
 
+#include "analysis.hpp"
 #include "metronome.h"
 
 struct MetroAudio {
@@ -103,3 +103,46 @@ int32_t metro_audio_latency_ms(MetroAudio* a) {
 }
 
 }  // extern "C"
+
+// ---- decoding (WAV, FLAC and MP3, by miniaudio's built-in decoders)
+
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
+namespace metro {
+
+bool decodeFileMono(const char* utf8Path, int rate, std::vector<float>& out, std::string& error) {
+  out.clear();
+  ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 1, ma_uint32(rate));
+  ma_decoder dec;
+#if defined(_WIN32)
+  // paths come as UTF-8; Windows needs UTF-16 to open names with accents and the like
+  const int wn = MultiByteToWideChar(CP_UTF8, 0, utf8Path, -1, nullptr, 0);
+  std::vector<wchar_t> wide(size_t(wn > 0 ? wn : 1), 0);
+  if (wn > 0) MultiByteToWideChar(CP_UTF8, 0, utf8Path, -1, wide.data(), wn);
+  ma_result rc = ma_decoder_init_file_w(wide.data(), &cfg, &dec);
+#else
+  ma_result rc = ma_decoder_init_file(utf8Path, &cfg, &dec);
+#endif
+  if (rc != MA_SUCCESS) {
+    error = "This file can't be read. Use a WAV, FLAC or MP3 file.";
+    return false;
+  }
+  std::vector<float> chunk(65536);
+  for (;;) {
+    ma_uint64 got = 0;
+    ma_result r = ma_decoder_read_pcm_frames(&dec, chunk.data(), chunk.size(), &got);
+    if (got > 0) out.insert(out.end(), chunk.begin(), chunk.begin() + long(got));
+    if (r != MA_SUCCESS || got == 0) break;
+    if (out.size() > size_t(rate) * 60 * 60) break;  // an hour is plenty
+  }
+  ma_decoder_uninit(&dec);
+  if (out.empty()) {
+    error = "No audio found in this file.";
+    return false;
+  }
+  return true;
+}
+
+}  // namespace metro

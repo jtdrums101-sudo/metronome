@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../drums/groove.dart';
@@ -105,7 +107,7 @@ class _GrooveEditorPageState extends State<GrooveEditorPage> {
   @override
   void dispose() {
     widget.metronome.removeListener(_onMetronome);
-    if (_playingId != null && widget.metronome.activeSong?.id == 'groove-preview') widget.metronome.stop();
+    if (_playingId != null && widget.metronome.activeSong?.id == 'groove-preview') scheduleMicrotask(widget.metronome.stop);
     _name.dispose();
     super.dispose();
   }

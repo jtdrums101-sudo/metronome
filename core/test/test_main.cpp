@@ -1149,6 +1149,8 @@ static void test_tuner_c_api() {
   metro_tuner_destroy(t);
 }
 
+void run_analysis_tests(int* checks, int* failures);
+
 int main() {
   test_count_in_timing();
   test_odd_meter();
@@ -1181,6 +1183,7 @@ int main() {
   test_drums_odd_meter_and_ramp();
   test_drums_choke_click_limiter();
   test_drums_c_api();
+  run_analysis_tests(&checks, &failures);
   demo();
   std::printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

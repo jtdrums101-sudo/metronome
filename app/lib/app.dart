@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'analysis/beat_analysis.dart';
+import 'ui/audio_song_page.dart' show AudioPicker, pickAudioFile;
 import 'drums/drum_kit.dart';
 import 'drums/groove_library.dart';
 import 'state/drums_controller.dart';
@@ -37,6 +39,8 @@ class MetronomeApp extends StatefulWidget {
     this.drumKit = DrumKit.none,
     this.grooves,
     this.jamRepository,
+    this.analyzer,
+    this.audioPicker,
     this.keeper = const NoopPlaybackKeeper(),
     this.songRepository,
     this.playlistRepository,
@@ -62,6 +66,10 @@ class MetronomeApp extends StatefulWidget {
 
   /// Where the Drums tab's own arrangement is kept (null = not saved).
   final JamRepository? jamRepository;
+
+  /// Finds beats in audio files (tests pass a fake; the app uses the native core).
+  final AudioAnalyzer? analyzer;
+  final AudioPicker? audioPicker;
   final PlaybackKeeper keeper;
 
   /// Where songs are stored; defaults to an in-memory store (tests).
@@ -165,6 +173,8 @@ class _MetronomeAppState extends State<MetronomeApp> {
             exporter: exporter,
             share: share,
             tuner: tuner,
+            analyzer: widget.analyzer ?? FfiAudioAnalyzer(),
+            audioPicker: widget.audioPicker ?? pickAudioFile,
             updates: widget.updates),
       );
 }

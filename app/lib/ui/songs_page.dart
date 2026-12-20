@@ -13,6 +13,8 @@ import 'enter_confirms.dart';
 import 'share_actions.dart';
 import 'settings_sheet.dart';
 import 'song_editor_page.dart';
+import '../analysis/beat_analysis.dart';
+import 'audio_song_page.dart';
 import 'song_text_page.dart';
 import 'tap_along_page.dart';
 
@@ -25,7 +27,11 @@ class SongsPage extends StatefulWidget {
     required this.metronome,
     required this.exporter,
     required this.share,
+    required this.analyzer,
+    this.pickAudio = pickAudioFile,
   });
+  final AudioAnalyzer analyzer;
+  final AudioPicker pickAudio;
 
   final ShareActions share;
   final SongExporter exporter;
@@ -108,6 +114,15 @@ class _SongsPageState extends State<SongsPage> {
               onTap: () => Navigator.pop(ctx, 'type'),
             ),
             ListTile(
+              key: const Key('new-audio'),
+              leading: const Icon(Icons.graphic_eq),
+              title: const Text('From audio'),
+              subtitle: const Text(
+                'Find the tempo, even a speed-up, and the sections in a recording',
+              ),
+              onTap: () => Navigator.pop(ctx, 'audio'),
+            ),
+            ListTile(
               key: const Key('new-tap'),
               leading: const Icon(Icons.touch_app_outlined),
               title: const Text('Tap along'),
@@ -127,6 +142,14 @@ class _SongsPageState extends State<SongsPage> {
       case 'type':
         final song = await Navigator.of(context)
             .push<Song>(backdropRoute((_) => SongTextPage(songs: songs)));
+        if (song != null && context.mounted) _open(context, song, wide: wide);
+      case 'audio':
+        final song = await Navigator.of(context).push<Song>(backdropRoute((_) => AudioSongPage(
+              songs: songs,
+              metronome: metronome,
+              analyzer: widget.analyzer,
+              pick: widget.pickAudio,
+            )));
         if (song != null && context.mounted) _open(context, song, wide: wide);
       case 'tap':
         final song = await Navigator.of(context)
