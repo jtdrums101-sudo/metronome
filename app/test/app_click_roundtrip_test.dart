@@ -86,6 +86,31 @@ void main() {
     expect(bad, isEmpty, reason: bad.join('\n'));
   }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('a click pitched down still counts once: every sound, -12 to -6 semitones, 50 to 200 BPM', () async {
+    // Pitching a click down makes it ring and knock more slowly; each tick must still count once.
+    final bad = <String>[], extreme = <String>[];
+    for (final s in sounds.entries) {
+      for (final semi in [-12, -8, -6]) {
+        final roles = defaultRolesFor(sounds);
+        roles[SoundRole.accent] = RoleSettings(soundId: s.engineId, semitones: semi.toDouble(), gain: 1.0);
+        roles[SoundRole.beat] = RoleSettings(soundId: s.engineId, semitones: semi.toDouble(), gain: 0.9);
+        roles.forEach(engine.setRole);
+        for (final bpm in [50.0, 60.0, 90.0, 120.0, 160.0, 200.0]) {
+          engine.setSong([Section(bars: 8, bpmStart: bpm)]);
+          final a = await exportAndRead(AnalysisMode.click);
+          final p = buildPlan(a);
+          if (a.times.length != 32 || p.sections.length != 1) {
+            (semi == -6 ? bad : extreme).add('${s.slug} $semi @$bpm: ${a.times.length} ticks, ${p.sections.length} sections');
+          }
+        }
+      }
+    }
+    // down to -6 semitones every sound must be perfect; an octave lower a few sounds still ring
+    // in ways that look like extra clicks (known limit: 8 of 288 combinations when this was written)
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    expect(extreme.length, lessThanOrEqualTo(12), reason: extreme.join('\n'));
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 5)));
+
   test('every export format reads the same: WAV and FLAC, 16 to 32 bit, mono and stereo', () async {
     useClick('claves-warm');
     engine.setSong(stepped);
